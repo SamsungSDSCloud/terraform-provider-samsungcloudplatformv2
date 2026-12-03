@@ -6,13 +6,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/resourcemanager"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/region"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	resourcemanager "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/resourcemanagerv1d1"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/region"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpresourcemanager "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/resourcemanager/1.1"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -58,96 +60,110 @@ func (r *resourceManagerResourceGroupResource) Schema(_ context.Context, _ resou
 			"region": region.ResourceSchema(),
 			"tags":   tag.ResourceSchema(),
 			"id": schema.StringAttribute{
-				Description:         "The unique identifier of the resource group.",
-				MarkdownDescription: "The unique identifier of the resource group.\n\nExample: `e4b2c3f8a1d94b6b9f7e8c2d3a4f5b67`",
-				Computed:            true,
+				Description: "The unique identifier of the resource group.  \n" +
+					"  - example : '1486t61d84b354fb9135cc467owe1346'  \n",
+				Computed: true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
 			"last_updated": schema.StringAttribute{
-				Description:         "Timestamp of the last Terraform update of the Resource Group",
-				MarkdownDescription: "The timestamp of the last terraform update of the resource group.\n\nExample: `2023-10-27T10:00:00Z`",
-				Computed:            true,
+				Description: "Timestamp of the last Terraform update of the Resource Group.  \n" +
+					"  - example : '2024-05-17T00:23:17Z'  \n",
+				Computed: true,
 			},
 			common.ToSnakeCase("Name"): schema.StringAttribute{
-				Description:         "Name of the resource group.",
-				MarkdownDescription: "The name of the resource group.\n\nExample: `example-rg`",
-				Optional:            true,
+				Description: "Name of the resource group.  \n" +
+					"  - example : 'resource-group-1'  \n" +
+					"  - maxLength : 64  \n" +
+					"  - minLength : 3  \n" +
+					"  - pattern : '^[가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9+=,.\\@_-]+$'  \n",
+				Required: true,
+				PlanModifiers: []planmodifier.String{
+					// The update API does not accept name, so a new name needs a new resource group.
+					stringplanmodifier.RequiresReplace(),
+				},
 			},
 			common.ToSnakeCase("Description"): schema.StringAttribute{
-				Description:         "Description of the resource group.",
-				MarkdownDescription: "The description of the resource group.\n\nExample: `This is a discription of resource group`",
-				Optional:            true,
+				Description: "Description of the resource group.  \n" +
+					"  - example : 'This is a resource group description.'  \n",
+				Optional: true,
 			},
 			common.ToSnakeCase("ResourceTypes"): schema.ListAttribute{
-				ElementType:         types.StringType,
-				Description:         "List of resource types.",
-				MarkdownDescription: "A list of resource types associated with the group.\n\nExample: `[\"virtual-server\"]`",
-				Optional:            true,
+				ElementType: types.StringType,
+				Description: "A list of resource types associated with the group.  \n" +
+					"  - example : [\"resourcemanager:resource-group\", \"loggingaudit:trail\"]  \n",
+				Optional: true,
 			},
 			common.ToSnakeCase("GroupDefinitionTags"): schema.MapAttribute{
-				Optional:            true,
-				ElementType:         types.StringType,
-				Description:         "Group Definition Tags",
-				MarkdownDescription: "Creates a resource group for resources with the specified tag.\n\nExample: `[{Key: Environment, Value: Production}]`",
+				Optional:    true,
+				ElementType: types.StringType,
+				Description: "Group Definition Tags.  \n" +
+					"  - example : [{\"key\": \"key1\", \"value\": \"value1\"}, {\"key\": \"key2\", \"value\": \"value2\"}]  \n",
 			},
 			common.ToSnakeCase("ResourceGroup"): schema.SingleNestedAttribute{
-				Description:         "List of group definition tags.",
-				MarkdownDescription: "A list of key-value pairs representing group definition tags.\n\nExample: `[{Key: Environment, Value: Production}]`",
-				Computed:            true,
+				Description: "The detailed information of the resource group.",
+				Computed:    true,
 				Attributes: map[string]schema.Attribute{
-					"tags": tag.ResourceSchema(),
+					// The tags actually attached to the resource group, read with tag.GetTags.
+					"tags": schema.MapAttribute{
+						Description: "Tags attached to the resource group.",
+						ElementType: types.StringType,
+						Computed:    true,
+					},
 					common.ToSnakeCase("CreatedAt"): schema.StringAttribute{
-						Description:         "Creation timestamp.",
-						MarkdownDescription: "The creation timestamp of the resource group.\n\nExample: `2023-10-27T10:00:00Z`",
-						Computed:            true,
+						Description: "Creation timestamp.  \n" +
+							"  - example : '2024-05-17T00:23:17Z'  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("CreatedBy"): schema.StringAttribute{
-						Description:         "Creator identifier.",
-						MarkdownDescription: "The user ID of the creator.\n\nExample: `e4b2c3f8a1d94b6b9f7e8c2d3a4f5b67`",
-						Computed:            true,
+						Description: "Creator identifier.  \n" +
+							"  - example : '90dddfc2b1e04edba54ba2b41539a9ac'  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("Description"): schema.StringAttribute{
-						Description:         "Description of the resource group.",
-						MarkdownDescription: "The description of the resource group.\n\nExample: `This is a discription of resource group`",
-						Computed:            true,
+						Description: "Description of the resource group.  \n" +
+							"  - example : 'This is a discription of resource group'  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("Id"): schema.StringAttribute{
-						Description:         "The unique identifier of the resource group.",
-						MarkdownDescription: "The unique identifier of the resource group.\n\nExample: `e4b2c3f8a1d94b6b9f7e8c2d3a4f5b67`",
-						Computed:            true,
+						Description: "The unique identifier of the resource group.  \n" +
+							"  - example : '1486t61d84b354fb9135cc467owe1346'  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("ModifiedAt"): schema.StringAttribute{
-						Description:         "Modification timestamp.",
-						MarkdownDescription: "The modification timestamp of the resource group.\n\nExample: `2023-10-27T10:00:00Z`",
-						Computed:            true,
+						Description: "Modification timestamp.  \n" +
+							"  - example : '2024-05-17T00:23:17Z'  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("ModifiedBy"): schema.StringAttribute{
-						Description:         "Modifier identifier.",
-						MarkdownDescription: "The user ID of the modifier.\n\nExample: `e4b2c3f8a1d94b6b9f7e8c2d3a4f5b67`",
-						Computed:            true,
+						Description: "Modifier identifier.  \n" +
+							"  - example : '90dddfc2b1e04edba54ba2b41539a9ac'  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("Name"): schema.StringAttribute{
-						Description:         "Name of the resource group.",
-						MarkdownDescription: "The name of the resource group.\n\nExample: `example-rg`",
-						Computed:            true,
+						Description: "Name of the resource group.  \n" +
+							"  - example : 'resource-group-1'  \n" +
+							"  - maxLength : 64  \n" +
+							"  - minLength : 3  \n" +
+							"  - pattern : '^[가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9+=,.\\@_-]+$'  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("Region"): schema.StringAttribute{
-						Description:         "Region code.",
-						MarkdownDescription: "The region code where the resource group is located.\n\nExample: `kr-west1`",
-						Computed:            true,
+						Description: "The region code where the resource is located.  \n" +
+							"  - example : 'kr-west1'  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("Srn"): schema.StringAttribute{
-						Description:         "System Resource Name.",
-						MarkdownDescription: "The System Resource Name (SRN) of the resource group.\n\nExample: `srn:s::13d97ad943ca452481d624f78391df13:kr-west1::resourcemanager:resource-group/70636f984e564b3c9e54e74a53f9318d`",
-						Computed:            true,
+						Description: "The Samsung Cloud Platform Resource Name (SRN) of the resource group.  \n" +
+							"  - example : 'srn:s::13d97ad943ca452481d624f78391df13:kr-west1::resourcemanager:resource-group/70636f984e564b3c9e54e74a53f9318d'  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("ResourceTypes"): schema.ListAttribute{
-						ElementType:         types.StringType,
-						Description:         "List of resource types.",
-						MarkdownDescription: "A list of resource types associated with the group.\n\nExample: `[\"virtual-server\"]`",
-						Computed:            true,
+						ElementType: types.StringType,
+						Description: "A list of resource types associated with the group.  \n" +
+							"  - example : [\"resourcemanager:resource-group\", \"loggingaudit:trail\"]  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("GroupDefinitionTags"): schema.ListNestedAttribute{
 						Description:         "List of group definition tags.",
@@ -156,14 +172,20 @@ func (r *resourceManagerResourceGroupResource) Schema(_ context.Context, _ resou
 						NestedObject: schema.NestedAttributeObject{
 							Attributes: map[string]schema.Attribute{
 								common.ToSnakeCase("Key"): schema.StringAttribute{
-									Description:         "Tag key.",
-									MarkdownDescription: "The key of the tag.\n\nExample: `Environment`",
-									Computed:            true,
+									Description: "The key of the tag.  \n" +
+										"  - example : 'Environment'  \n" +
+										"  - maxLength : 128  \n" +
+										"  - minLength : 1  \n" +
+										"  - pattern : '^[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ \\+\\-\\=\\.\\_:/@]*$'  \n",
+									Computed: true,
 								},
 								common.ToSnakeCase("Value"): schema.StringAttribute{
-									Description:         "Tag value.",
-									MarkdownDescription: "The value of the tag.\n\nExample: `Production`",
-									Computed:            true,
+									Description: "The value of the tag.  \n" +
+										"  - example : 'production'  \n" +
+										"  - maxLength : 256  \n" +
+										"  - minLength : 0  \n" +
+										"  - pattern : '^[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ \\+\\-\\=\\.\\_:/@]*$'  \n",
+									Computed: true,
 								},
 							},
 						},
@@ -192,7 +214,7 @@ func (r *resourceManagerResourceGroupResource) Configure(_ context.Context, req 
 		return
 	}
 
-	r.client = inst.Client.ResourceManager
+	r.client = inst.Client.ResourceManagerV1Dot1
 	r.clients = inst.Client
 }
 
@@ -248,6 +270,12 @@ func (r *resourceManagerResourceGroupResource) Create(ctx context.Context, req r
 		}
 		// 3. 변수명 동기화
 		resourceGroup = showData.ResourceGroup
+	}
+
+	// Refresh the input attributes from the API value, not from what the user wrote.
+	resp.Diagnostics.Append(setResourceGroupInputs(ctx, &plan, resourceGroup)...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
 
 	tagElements := plan.Tags.Elements()
@@ -334,6 +362,12 @@ func (r *resourceManagerResourceGroupResource) Read(ctx context.Context, req res
 	}
 
 	resourceGroup := data.ResourceGroup
+
+	// Refresh the input attributes from the API value. This is what detects drift and fills an imported state.
+	resp.Diagnostics.Append(setResourceGroupInputs(ctx, &state, resourceGroup)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	// Get Tags
 	tagsMap, err := tag.GetTags(r.clients, "resourcemanager", "resource-group", resourceGroup.Id, false)
@@ -424,6 +458,11 @@ func (r *resourceManagerResourceGroupResource) Update(ctx context.Context, req r
 
 	resourceGroup := data.ResourceGroup
 
+	resp.Diagnostics.Append(setResourceGroupInputs(ctx, &state, resourceGroup)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	tagElements := state.Tags.Elements()
 	tagsMap, err := tag.UpdateTags(r.clients, "resourcemanager", "resource-group", resourceGroup.Id, tagElements, false)
 	if err != nil {
@@ -502,39 +541,66 @@ func (r *resourceManagerResourceGroupResource) Delete(ctx context.Context, req r
 	}
 }
 
+// waitForResourceGroupReady waits until the resource group can be read.
+// A resource group has no status, so "readable" is the target state.
 func (r *resourceManagerResourceGroupResource) waitForResourceGroupReady(ctx context.Context, id string, timeout time.Duration) error {
-	ticker := time.NewTicker(2 * time.Second)
-	defer ticker.Stop()
-
-	timer := time.NewTimer(timeout)
-	defer timer.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-timer.C:
-			return fmt.Errorf("timeout waiting for resource group %s to be ready", id)
-		case <-ticker.C:
-			data, err := r.client.GetResourceGroup(ctx, id)
-			if err != nil {
-				// 404 Not Found - 생성 중일 수 있음, 계속 대기
-				if strings.Contains(err.Error(), "404") || strings.Contains(err.Error(), "Not Found") {
-					continue
-				}
-				// 일시적 오류는 무시하고 계속 폴링 (네트워크 문제 등)
-				if client.IsTransientError(err) {
-					continue
-				}
-				// 그 외의 영구적인 오류는 반환
-				return err
+	return client.WaitForStatus(ctx, nil, []string{"NOT_FOUND"}, []string{"READY"}, func() (interface{}, string, error) {
+		data, err := r.client.GetResourceGroup(ctx, id)
+		if err != nil {
+			// Not visible yet right after the creation: keep waiting.
+			if strings.HasPrefix(err.Error(), "404") {
+				return struct{}{}, "NOT_FOUND", nil
 			}
-
-			// 상태 확인 - 실제 API 응답에 맞게 수정 필요
-			resourceGroup := data.ResourceGroup
-			if resourceGroup.Id != "" {
-				return nil
-			}
+			return nil, "", err
 		}
+
+		if data.ResourceGroup.Id != "" {
+			return data, "READY", nil
+		}
+		return struct{}{}, "NOT_FOUND", nil
+	}, timeout, -1, -1, -1)
+}
+
+// setResourceGroupInputs refreshes the input attributes with the value read from the API.
+// If they are not refreshed, a change made outside Terraform is never detected,
+// and the attributes stay empty after an import.
+func setResourceGroupInputs(ctx context.Context, state *resourcemanager.ResourceGroupResource, rg scpresourcemanager.CreateResourceGroup) diag.Diagnostics {
+	var diags diag.Diagnostics
+
+	state.Name = types.StringPointerValue(rg.Name.Get())
+	state.Description = stringOrNull(state.Description, rg.Description.Get())
+
+	resourceTypes, d := stringListOrNull(ctx, state.ResourceTypes, rg.ResourceTypes)
+	diags.Append(d...)
+	state.ResourceTypes = resourceTypes
+
+	groupDefinitionTags := make(map[string]attr.Value, len(rg.Tags))
+	for _, t := range rg.Tags {
+		groupDefinitionTags[t.Key] = types.StringPointerValue(t.Value.Get())
 	}
+	if len(groupDefinitionTags) == 0 && state.GroupDefinitionTags.IsNull() {
+		state.GroupDefinitionTags = types.MapNull(types.StringType)
+	} else {
+		tagsValue, d := types.MapValue(types.StringType, groupDefinitionTags)
+		diags.Append(d...)
+		state.GroupDefinitionTags = tagsValue
+	}
+
+	return diags
+}
+
+// stringOrNull keeps null when the API returns an empty value and the user did not write the argument.
+func stringOrNull(prior types.String, value *string) types.String {
+	if (value == nil || *value == "") && prior.IsNull() {
+		return types.StringNull()
+	}
+	return types.StringPointerValue(value)
+}
+
+// stringListOrNull keeps null when the API returns an empty list and the user did not write the argument.
+func stringListOrNull(ctx context.Context, prior types.List, values []string) (types.List, diag.Diagnostics) {
+	if len(values) == 0 && prior.IsNull() {
+		return types.ListNull(types.StringType), nil
+	}
+	return types.ListValueFrom(ctx, types.StringType, append([]string{}, values...))
 }

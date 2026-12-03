@@ -3,7 +3,7 @@ package test
 import (
 	"bufio"
 	"fmt"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/internal/util"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/internal/util"
 	"gopkg.in/yaml.v3"
 	"os"
 	"path/filepath"

@@ -4,8 +4,8 @@ import (
 	"context"
 	"math"
 
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	smp "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/smp/1.0"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	smp "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/smp/1.0"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -98,6 +98,23 @@ func (client *Client) CreateWorkspace(ctx context.Context, request WorkspaceReso
 			createReq.PrivateAclResources = resources
 		}
 	}
+	if !request.PublicAclEnabled.IsNull() && !request.PublicAclEnabled.IsUnknown() {
+		createReq.SetPublicAclEnabled(request.PublicAclEnabled.ValueBool())
+	}
+	if !request.PublicIps.IsNull() && !request.PublicIps.IsUnknown() {
+		var ips []string
+		for _, v := range request.PublicIps.Elements() {
+			strVal, ok := v.(types.String)
+			if !ok {
+				continue
+			}
+			ips = append(ips, strVal.ValueString())
+		}
+		createReq.SetPublicIps(ips)
+	}
+	if !request.PublicEndpointEnabled.IsNull() && !request.PublicEndpointEnabled.IsUnknown() {
+		createReq.SetPublicEndpointEnabled(request.PublicEndpointEnabled.ValueBool())
+	}
 	req = req.WorkspaceCreateRequest(createReq)
 	resp, _, err := req.Execute()
 	return resp, err
@@ -144,6 +161,39 @@ func (client *Client) SetWorkspacePrivateAclResources(ctx context.Context, works
 		sdkReq.PrivateAclResources = resources
 	}
 	req = req.PrivateAclResourcesSetRequest(sdkReq)
+	resp, _, err := req.Execute()
+	return resp, err
+}
+
+func (client *Client) SetWorkspacePublicAcl(ctx context.Context, workspaceId string, request PublicAclSetRequest) (*smp.PublicAclSetResponse, error) {
+	req := client.sdkClient.SmpV1WorkspacesAPIsAPI.SetWorkspacePublicAcl(ctx, workspaceId)
+	sdkReq := smp.PublicAclSetRequest{}
+	if !request.PublicAclEnabled.IsNull() && !request.PublicAclEnabled.IsUnknown() {
+		sdkReq.SetPublicAclEnabled(request.PublicAclEnabled.ValueBool())
+	}
+	if !request.PublicIps.IsNull() && !request.PublicIps.IsUnknown() {
+		var ips []string
+		for _, v := range request.PublicIps.Elements() {
+			strVal, ok := v.(types.String)
+			if !ok {
+				continue
+			}
+			ips = append(ips, strVal.ValueString())
+		}
+		sdkReq.SetPublicIps(ips)
+	}
+	req = req.PublicAclSetRequest(sdkReq)
+	resp, _, err := req.Execute()
+	return resp, err
+}
+
+func (client *Client) SetWorkspacePublicEndpointEnabled(ctx context.Context, workspaceId string, request PublicEndpointEnabledSetRequest) (*smp.PublicEndpointEnabledSetResponse, error) {
+	req := client.sdkClient.SmpV1WorkspacesAPIsAPI.SetWorkspacePublicEndpointEnabled(ctx, workspaceId)
+	sdkReq := smp.PublicEndpointEnabledSetRequest{}
+	if !request.PublicEndpointEnabled.IsNull() && !request.PublicEndpointEnabled.IsUnknown() {
+		sdkReq.SetPublicEndpointEnabled(request.PublicEndpointEnabled.ValueBool())
+	}
+	req = req.PublicEndpointEnabledSetRequest(sdkReq)
 	resp, _, err := req.Execute()
 	return resp, err
 }

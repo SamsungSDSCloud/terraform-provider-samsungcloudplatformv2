@@ -18,6 +18,7 @@ provider "samsungcloudplatformv2" {
 resource "samsungcloudplatformv2_mysql_cluster" "cluster" {
   dbaas_engine_version_id   = var.dbaas_engine_version_id
   allowable_ip_addresses    = var.allowable_ip_addresses
+  local_subnet_id           = var.local_subnet_id
   ha_enabled                = var.ha_enabled
   init_config_option        = var.init_config_option
   instance_groups           = var.instance_groups
@@ -51,12 +52,17 @@ variable "allowable_ip_addresses" {
 
 variable "ha_enabled" {
   type    = bool
-  default = false
+  default = true
 }
 
 variable "nat_enabled" {
   type    = bool
   default = false
+}
+
+variable "local_subnet_id" {
+  type    = string
+  default = "ENTER YOUR RESOURCE'S LOCAL_SUBNET_ID"
 }
 
 variable "init_config_option" {
@@ -93,12 +99,16 @@ variable "instance_groups" {
     role_type        = string
     server_type_name = string
     block_storage_groups = list(object({
-      role_type   = string
-      volume_type = string
-      size_gb     = number
+      role_type      = string
+      volume_type    = string
+      size_gb        = number
+      max_iops       = optional(number)
+      max_throughput = optional(number)
     }))
     instances = list(object({
-      role_type = string
+      role_type        = string
+      zone_name        = string
+      local_ip_address = string
     }))
   }))
   default = [{
@@ -107,14 +117,28 @@ variable "instance_groups" {
       size_gb     = 104
       volume_type = "SSD"
       }, {
-      role_type   = "DATA"
-      size_gb     = 16
-      volume_type = "SSD"
+      max_iops       = 5000
+      max_throughput = 250
+      role_type      = "DATA"
+      size_gb        = 16
+      volume_type    = "SSD_Provisioned"
+      }, {
+      max_iops       = 6000
+      max_throughput = 300
+      role_type      = "DATA"
+      size_gb        = 16
+      volume_type    = "SSD_Provisioned"
     }]
     instances = [{
-      role_type = "ACTIVE"
+      local_ip_address = "192.170.2.13"
+      role_type        = "ACTIVE"
+      zone_name        = "kr-west1-a"
+      }, {
+      local_ip_address = "192.170.2.15"
+      role_type        = "STANDBY"
+      zone_name        = "kr-west1-a"
     }]
-    role_type        = "ACTIVE"
+    role_type        = "ACTIVE_STANDBY"
     server_type_name = "db1v2m4"
   }]
 }
@@ -217,6 +241,8 @@ variable "service_watch_log_collection" {
 
 ### Optional
 
+- `local_subnet_id` (String) Local Subnet ID (Required when HaEnabled=true). Must be a LOCAL type Public Zone Subnet in the same VPC as subnet_id
+  - example: YOUR RESOURCE'S LOCAL_SUBNET_ID
 - `origin_cluster_id` (String) Origin cluster ID to create this cluster from (restore/replica)
   - example: YOUR RESOURCE'S ORIGIN_CLUSTER_ID
 - `service_watch_log_collection` (Boolean) ServiceWatchLogCollection
@@ -317,6 +343,13 @@ Required:
 - `volume_type` (String) Volume type 
   - example: 'SSD'
 
+Optional:
+
+- `max_iops` (Number) Max IOPS (Required when VolumeType=SSD_Provisioned, 5000~20000)
+  - example: 5000
+- `max_throughput` (Number) Max throughput in MB/s (Required when VolumeType=SSD_Provisioned, 250~1000)
+  - example: 250
+
 Read-Only:
 
 - `id` (String) Block storage group ID
@@ -336,10 +369,14 @@ Required:
 
 Optional:
 
+- `local_ip_address` (String) Local IP address. If not specified, it is automatically allocated. When specified, it must be an available and non-duplicated IP in the Local Subnet. Either all instances must use automatic allocation or all must be specified manually.
+  - example: 192.168.10.10
 - `public_ip_id` (String) Public IP ID (Required when NatEnabled=True & HaEnabled=False)
   - example: YOUR RESOURCE'S PUBLIC_IP_ID
 - `service_ip_address` (String) User subnet IP address
   - example: 192.168.4.22
+- `zone_name` (String) Zone name to deploy the instance. If not specified, the default zone is used.
+  - example: kr-west1-a
 
 Read-Only:
 

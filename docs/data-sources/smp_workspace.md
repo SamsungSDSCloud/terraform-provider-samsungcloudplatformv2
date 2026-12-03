@@ -55,8 +55,13 @@ Read-Only:
 - `modified_by` (String)
 - `name` (String)
 - `private_acl_enabled` (Boolean)
-- `private_acl_resources` (Attributes List) (see [below for nested schema](#nestedatt--workspace--private_acl_resources))
+- `private_acl_resources` (Attributes Set) (see [below for nested schema](#nestedatt--workspace--private_acl_resources))
 - `private_prometheus_endpoint` (String)
+- `public_acl_enabled` (Boolean)
+- `public_acl_state` (String)
+- `public_endpoint_enabled` (Boolean)
+- `public_ips` (List of String)
+- `public_prometheus_endpoint` (String)
 - `state` (String)
 
 <a id="nestedatt--workspace--private_acl_resources"></a>

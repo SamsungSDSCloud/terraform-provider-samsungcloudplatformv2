@@ -19,15 +19,25 @@ data "samsungcloudplatformv2_iam_users" "users" {
   size = var.size
   page = var.page
   sort = var.sort
+  login_id = var.login_id
   email = var.email
+  nation_id = var.nation_id
+  phone_number = var.phone_number
   user_name = var.user_name
-  type = var.type
+  exclude_group_id = var.exclude_group_id
   account_id = var.account_id
+  type = var.type
 }
 
 
 output "users" {
-  value = data.samsungcloudplatformv2_iam_users.users
+  value = {
+    count = data.samsungcloudplatformv2_iam_users.users.total_count
+    page  = data.samsungcloudplatformv2_iam_users.users.page
+    size  = data.samsungcloudplatformv2_iam_users.users.size
+    sort  = split(",", data.samsungcloudplatformv2_iam_users.users.sort)
+    users = data.samsungcloudplatformv2_iam_users.users.users
+  }
 }
 
 
@@ -46,7 +56,22 @@ variable "sort" {
   default = null
 }
 
+variable "login_id" {
+  type    = string
+  default = "ENTER YOUR RESOURCE'S LOGIN_ID"
+}
+
 variable "email" {
+  type    = string
+  default = null
+}
+
+variable "nation_id" {
+  type    = string
+  default = "ENTER YOUR RESOURCE'S NATION_ID"
+}
+
+variable "phone_number" {
   type    = string
   default = null
 }
@@ -56,14 +81,24 @@ variable "user_name" {
   default = null
 }
 
-variable "type" {
+variable "exclude_group_id" {
   type    = string
-  default = null
+  default = "ENTER YOUR RESOURCE'S EXCLUDE_GROUP_ID"
 }
 
 variable "account_id" {
   type    = string
   default = "ENTER YOUR RESOURCE'S ACCOUNT_ID"
+}
+
+variable "type" {
+  type    = string
+  default = null
+}
+
+variable "include_inactive" {
+  type    = bool
+  default = null
 }
 ```
 
@@ -76,8 +111,16 @@ variable "account_id" {
   - example: YOUR RESOURCE'S ACCOUNT_ID
 - `email` (String) Filter users by email address.
   - example : 'user@example.com'
+- `exclude_group_id` (String) Exclude users in this group.
+  - example: YOUR RESOURCE'S EXCLUDE_GROUP_ID
+- `login_id` (String) Filter users by login ID.
+  - example: YOUR RESOURCE'S LOGIN_ID
+- `nation_id` (String) Filter users by nation ID.
+  - example: YOUR RESOURCE'S NATION_ID
 - `page` (Number) Page (between 0 and 10000)
   - example : 0
+- `phone_number` (String) Filter users by phone number.
+  - example : '010-1234-5678'
 - `size` (Number) Size (between 1 and 10000)
   - example : 100
 - `sort` (String) Sort order for results (e.g., 'createdAt,desc').
@@ -88,6 +131,11 @@ variable "account_id" {
   - example : 'john.doe'
 - `users` (Attributes List) List of users matching the filter criteria.
   - example : [{"id": "usr-1234567890abcdef", "name": "John Doe", "email": "user@example.com", ...}] (see [below for nested schema](#nestedatt--users))
+
+### Read-Only
+
+- `total_count` (Number) Total number of users.
+  - example : 20
 
 <a id="nestedatt--users"></a>
 ### Nested Schema for `users`

@@ -2,8 +2,9 @@ package resourcemanager
 
 import (
 	"context"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	"github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/resourcemanager/1.0"
+	"fmt"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	"github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/resourcemanager/1.0"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"math"
@@ -23,7 +24,9 @@ func NewClient(config *scpsdk.Configuration) *Client {
 
 // Tag
 
-func (client *Client) GetTagList(ctx context.Context, request TagDataSource) (*resourcemanager.TagListResponse, error) {
+// newListTagsRequest builds the GET /v1/tags request for the key, value and resource_identifier
+// conditions of the request. It does not set size or page, so the server paginates with its own defaults.
+func (client *Client) newListTagsRequest(ctx context.Context, request TagDataSource) resourcemanager.ResourcemanagerV1TagsAPIsAPIListTagsRequest {
 	req := client.sdkClient.ResourcemanagerV1TagsAPIsAPI.ListTags(ctx)
 	if !request.Key.IsNull() {
 		req = req.Key(request.Key.ValueString())
@@ -34,8 +37,36 @@ func (client *Client) GetTagList(ctx context.Context, request TagDataSource) (*r
 	if !request.ResourceIdentifier.IsNull() {
 		req = req.ResourceIdentifier(request.ResourceIdentifier.ValueString())
 	}
+	return req
+}
 
-	resp, _, err := req.Execute()
+// GetTagList returns ONE page of GET /v1/tags: size and page are not sent, so the server returns at most
+// its default page size (20 entries, DEFAULT_LIMIT in osscp/scp-resourcemanager conf/config.py) and the
+// total number of matches is only available in the response's Count.
+// Use GetTagListAll when every match is needed.
+func (client *Client) GetTagList(ctx context.Context, request TagDataSource) (*resourcemanager.TagListResponse, error) {
+	resp, _, err := client.newListTagsRequest(ctx, request).Execute()
+	return resp, err
+}
+
+// GetTagListAll returns every entry of GET /v1/tags that matches the request, in a single call.
+//
+// Why a separate method: GetTagList only returns the first page (20 entries by default). Callers that
+// look up resources by tag (tag.GetTagIndices) would silently miss every match after the 20th.
+//
+// Why one call with a very large size is enough (checked in the server code, not in the OAS, which
+// only says "size: example 20, minimum 0"):
+//   - osscp/osloext.common-model, osloext_common_model/models/base_model.py, BasePageRequest:
+//     size = Field(default=20, ge=0, le=sys.maxsize), and TagListRequest of osscp/scp-resourcemanager
+//     (api/models/tag_model.py) inherits it, so the server model accepts any size up to sys.maxsize.
+//   - GetResourceTags in this file already relies on the same math.MaxInt32 convention for
+//     GET /v1/tags/{srn}.
+//
+// Not checked: whether a service layer in front of the repository caps size, or how large the answer
+// can get when a tag is on a very large number of resources. If a cap is ever found, loop over Page
+// until the number of collected entries reaches the response's Count.
+func (client *Client) GetTagListAll(ctx context.Context, request TagDataSource) (*resourcemanager.TagListResponse, error) {
+	resp, _, err := client.newListTagsRequest(ctx, request).Size(math.MaxInt32).Execute()
 	return resp, err
 }
 
@@ -73,9 +104,14 @@ func (client *Client) BulkUpdateResourceTags(srn string, tagElements map[string]
 	tagsObject := make([]resourcemanager.Tag, 0)
 
 	for k, v := range tagElements {
+		strVal, ok := any(v).(types.String)
+		if !ok {
+			return nil, fmt.Errorf("expected types.String, got %T", v)
+		}
+
 		tagObject := resourcemanager.Tag{
 			Key:   k,
-			Value: *resourcemanager.NewNullableString(v.(types.String).ValueStringPointer()),
+			Value: *resourcemanager.NewNullableString(strVal.ValueStringPointer()),
 		}
 
 		tagsObject = append(tagsObject, tagObject)
@@ -147,9 +183,14 @@ func (client *Client) CreateResourceGroup(ctx context.Context, request ResourceG
 	var GroupDefinitionTagsObject []resourcemanager.Tag
 
 	for k, v := range request.GroupDefinitionTags.Elements() {
+		strVal, ok := any(v).(types.String)
+		if !ok {
+			return nil, fmt.Errorf("expected types.String, got %T", v)
+		}
+
 		tagObject := resourcemanager.Tag{
 			Key:   k,
-			Value: *resourcemanager.NewNullableString(v.(types.String).ValueStringPointer()),
+			Value: *resourcemanager.NewNullableString(strVal.ValueStringPointer()),
 		}
 
 		GroupDefinitionTagsObject = append(GroupDefinitionTagsObject, tagObject)
@@ -182,9 +223,14 @@ func (client *Client) UpdateResourceGroup(ctx context.Context, resourceGroupId s
 	var GroupDefinitionTagsObject []resourcemanager.Tag
 
 	for k, v := range request.GroupDefinitionTags.Elements() {
+		strVal, ok := any(v).(types.String)
+		if !ok {
+			return nil, fmt.Errorf("expected types.String, got %T", v)
+		}
+
 		tagObject := resourcemanager.Tag{
 			Key:   k,
-			Value: *resourcemanager.NewNullableString(v.(types.String).ValueStringPointer()),
+			Value: *resourcemanager.NewNullableString(strVal.ValueStringPointer()),
 		}
 
 		GroupDefinitionTagsObject = append(GroupDefinitionTagsObject, tagObject)

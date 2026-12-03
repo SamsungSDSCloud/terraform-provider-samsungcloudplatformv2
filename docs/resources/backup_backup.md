@@ -126,7 +126,8 @@ variable "tags" {
 - `schedules` (Attributes Set) Backup Schedules (see [below for nested schema](#nestedatt--schedules))
 - `server_category` (String) Category of the server to be backup 
   - example: 'VIRTUAL_SERVER' 
-  - pattern: `^(VIRTUAL_SERVER|GPU_SERVER)$`
+  - pattern: `^(VIRTUAL_SERVER|ACCELERATED_SERVER|GPU_SERVER)$` 
+  - GPU_SERVER is a legacy alias of ACCELERATED_SERVER.
 - `server_uuid` (String) Backup server UUID 
   - example: 'YOUR RESOURCE'S SERVER_UUID'
 

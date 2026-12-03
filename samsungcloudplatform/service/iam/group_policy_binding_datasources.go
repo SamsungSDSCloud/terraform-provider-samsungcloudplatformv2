@@ -3,10 +3,11 @@ package iam
 import (
 	"context"
 	"fmt"
+	"strings"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/iam"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/iam"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -65,6 +66,7 @@ func (d *iamGroupPolicyBindingDataSources) Schema(_ context.Context, _ datasourc
 			},
 			"size": schema.Int32Attribute{
 				Optional: true,
+				Computed: true,
 				Description: "Size (between 1 and 10000)\n" +
 					"  - example : 100",
 				Validators: []validator.Int32{
@@ -73,21 +75,28 @@ func (d *iamGroupPolicyBindingDataSources) Schema(_ context.Context, _ datasourc
 			},
 			"page": schema.Int32Attribute{
 				Optional: true,
+				Computed: true,
 				Description: "Page (between 0 and 10000)\n" +
 					"  - example : 0",
 				Validators: []validator.Int32{
 					int32validator.Between(0, 10000),
 				},
 			},
+			"total_count": schema.Int32Attribute{
+				Computed: true,
+				Description: "Total number of policies bound to the group.\n" +
+					"  - example : 3",
+			},
 			"sort": schema.StringAttribute{
 				Optional: true,
+				Computed: true,
 				Description: "Sort order for results.\n" +
 					"  - example : 'created_at,desc'",
 			},
 			"policy_id": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "ID of the policy.\n  - example : 'policy-12345678'",
+				Optional: true,
+				Description: "Filter by policy ID.\n" +
+					"  - example : 'policy-12345678'",
 			},
 			"policy_name": schema.StringAttribute{
 				Optional: true,
@@ -322,6 +331,11 @@ func (d *iamGroupPolicyBindingDataSources) Read(ctx context.Context, req datasou
 		)
 		return
 	}
+
+	state.TotalCount = types.Int32Value(data.Count)
+	state.Page = types.Int32Value(data.Page)
+	state.Size = types.Int32Value(data.Size)
+	state.Sort = types.StringValue(strings.Join(data.Sort, ","))
 
 	policies, hasError := getPolicies(ctx, data.Policies)
 	if hasError {

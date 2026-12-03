@@ -34,10 +34,6 @@ variable "action" {
 
 }
 
-variable "region" {
-  type    = string
-  default = "kr-west1"
-}
 
 
 

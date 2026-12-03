@@ -124,7 +124,7 @@ variable "zone" {
 - `server_type_id` (String) Server type ID.
   - example: YOUR RESOURCE'S SERVER_TYPE_ID
 - `state` (String) Server state to filter.
-  - Available values: ACTIVE, SHUTOFF, ERROR
+  - Available values: ACTIVE, SHUTOFF, ERROR, DEALLOCATED
 - `vpc_id` (String) VPC ID.
   - example: YOUR RESOURCE'S VPC_ID
 - `zone` (String) Zone ID.

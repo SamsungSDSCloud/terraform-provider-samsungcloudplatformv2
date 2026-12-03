@@ -3,9 +3,9 @@ package epas
 import (
 	"context"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	epas "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/epas/1.3"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	epas "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/epas/1.4"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -116,33 +116,37 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 	}
 
 	// InstanceGroups
-	var convertedInstanceGroups []epas.RdbInstanceGroupRequest
+	var convertedInstanceGroups []epas.RdbInstanceGroupRequestV1Dot4
 	var igVals []database.InstanceGroup
 	request.InstanceGroups.ElementsAs(context.Background(), &igVals, false)
 	for _, instanceGroup := range igVals {
-		var convertedBlockStorage []epas.RdbBlockStorageGroupRequest
+		var convertedBlockStorage []epas.RdbBlockStorageGroupRequestWithQos
 		var bsVals []database.BlockStorageGroup
 		instanceGroup.BlockStorageGroups.ElementsAs(context.Background(), &bsVals, false)
 		for _, blockStorage := range bsVals {
-			convertedBlockStorage = append(convertedBlockStorage, epas.RdbBlockStorageGroupRequest{
-				RoleType:   epas.BlockStorageGroupRoleType(blockStorage.RoleType.ValueString()),
-				SizeGb:     blockStorage.SizeGb.ValueInt32(),
-				VolumeType: epas.VolumeType(blockStorage.VolumeType.ValueString()).Ptr(),
+			convertedBlockStorage = append(convertedBlockStorage, epas.RdbBlockStorageGroupRequestWithQos{
+				RoleType:      epas.BlockStorageGroupRoleType(blockStorage.RoleType.ValueString()),
+				SizeGb:        blockStorage.SizeGb.ValueInt32(),
+				VolumeType:    epas.VolumeType(blockStorage.VolumeType.ValueString()).Ptr(),
+				MaxIops:       *epas.NewNullableInt32(blockStorage.MaxIops.ValueInt32Pointer()),
+				MaxThroughput: *epas.NewNullableInt32(blockStorage.MaxThroughput.ValueInt32Pointer()),
 			})
 		}
 
-		var convertedInstance []epas.RdbInstanceRequest
+		var convertedInstance []epas.RdbInstanceRequestV1Dot4
 		var instVals []database.Instance
 		instanceGroup.Instances.ElementsAs(context.Background(), &instVals, false)
 		for _, instance := range instVals {
-			convertedInstance = append(convertedInstance, epas.RdbInstanceRequest{
+			convertedInstance = append(convertedInstance, epas.RdbInstanceRequestV1Dot4{
 				RoleType:         epas.RdbInstanceRoleType(instance.RoleType.ValueString()),
 				ServiceIpAddress: *epas.NewNullableString(instance.ServiceIpAddress.ValueStringPointer()),
 				PublicIpId:       *epas.NewNullableString(instance.PublicIpId.ValueStringPointer()),
+				ZoneName:         *epas.NewNullableString(instance.ZoneName.ValueStringPointer()),
+				LocalIpAddress:   *epas.NewNullableString(instance.LocalIpAddress.ValueStringPointer()),
 			})
 		}
 
-		convertedInstanceGroups = append(convertedInstanceGroups, epas.RdbInstanceGroupRequest{
+		convertedInstanceGroups = append(convertedInstanceGroups, epas.RdbInstanceGroupRequestV1Dot4{
 			BlockStorageGroups: convertedBlockStorage,
 			Instances:          convertedInstance,
 			RoleType:           epas.RdbInstanceGroupRoleType(instanceGroup.RoleType.ValueString()),
@@ -175,7 +179,7 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 		TagsObject = append(TagsObject, tagObject)
 	}
 
-	req = req.EpasClusterCreateRequestV1Dot2(epas.EpasClusterCreateRequestV1Dot2{
+	req = req.EpasClusterCreateRequestV1Dot4(epas.EpasClusterCreateRequestV1Dot4{
 		AllowableIpAddresses:      allowableIpAddresses,
 		DbaasEngineVersionId:      request.DbaasEngineVersionId.ValueString(),
 		NatEnabled:                request.NatEnabled.ValueBoolPointer(),
@@ -183,6 +187,7 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 		InitConfigOption:          convertedInitConfigOption,
 		InstanceGroups:            convertedInstanceGroups,
 		InstanceNamePrefix:        request.InstanceNamePrefix.ValueString(),
+		LocalSubnetId:             *epas.NewNullableString(request.LocalSubnetId.ValueStringPointer()),
 		Name:                      request.Name.ValueString(),
 		OriginClusterId:           *epas.NewNullableString(request.OriginClusterId.ValueStringPointer()),
 		SubnetId:                  request.SubnetId.ValueString(),
@@ -207,7 +212,7 @@ func (client *Client) CheckMaintenanceOption(maintenanceOption *MaintenanceOptio
 	return !maintenanceOption.UseMaintenanceOption.ValueBool() || (maintenanceOption.StartingDayOfWeek.IsNull() && maintenanceOption.StartingTime.IsNull() && maintenanceOption.PeriodHour.IsNull())
 }
 
-func (client *Client) GetCluster(ctx context.Context, clusterId string) (*epas.EpasClusterDetailResponseV1Dot2, int, error) {
+func (client *Client) GetCluster(ctx context.Context, clusterId string) (*epas.EpasClusterDetailResponseV1Dot4, int, error) {
 	req := client.sdkClient.EpasV1EpasClustersApiAPI.EpasShowCluster(ctx, clusterId)
 	resp, httpResponse, err := req.Execute()
 	if httpResponse == nil {
@@ -279,27 +284,39 @@ func (client *Client) SetServerType(ctx context.Context, instanceGroupId string,
 	return err
 }
 
-func (client *Client) SetBlockStorageSize(ctx context.Context, blockStorageGroupId string, sizeGb int32) error {
+func (client *Client) ResizeBlockStorage(ctx context.Context, blockStorageGroupId string, sizeGb int32, maxIops *int32, maxThroughput *int32) error {
 	req := client.sdkClient.EpasV1EpasInstancesApiAPI.EpasSetBlockStorageSize(ctx, blockStorageGroupId)
-	reqState := &epas.ResizeBlockStorageGroupRequest{SizeGb: sizeGb}
-	req = req.ResizeBlockStorageGroupRequest(*reqState)
+	reqState := &epas.EpasResizeBlockStorageGroupRequestV1Dot4{SizeGb: sizeGb}
+	if maxIops != nil {
+		reqState.MaxIops = *epas.NewNullableInt32(maxIops)
+	}
+	if maxThroughput != nil {
+		reqState.MaxThroughput = *epas.NewNullableInt32(maxThroughput)
+	}
+	req = req.EpasResizeBlockStorageGroupRequestV1Dot4(*reqState)
 	_, _, err := req.Execute()
 	return err
 }
 
-func (client *Client) AddBlockStorages(ctx context.Context, instanceGroupId string, roleType string, sizeGb int32, volumeType string) error {
+func (client *Client) AddBlockStorages(ctx context.Context, instanceGroupId string, roleType string, sizeGb int32, volumeType string, maxIops *int32, maxThroughput *int32) error {
 	req := client.sdkClient.EpasV1EpasInstancesApiAPI.EpasAddBlockStorages(ctx, instanceGroupId)
-	reqState := &epas.AddBlockStoragesRequest{
+	reqState := &epas.EpasAddBlockStoragesRequestV1Dot4{
 		RoleType:   epas.ExtraBlockStorageGroupRoleType(roleType),
 		SizeGb:     sizeGb,
 		VolumeType: epas.VolumeType(volumeType).Ptr(),
 	}
-	req = req.AddBlockStoragesRequest(*reqState)
+	if maxIops != nil {
+		reqState.MaxIops = *epas.NewNullableInt32(maxIops)
+	}
+	if maxThroughput != nil {
+		reqState.MaxThroughput = *epas.NewNullableInt32(maxThroughput)
+	}
+	req = req.EpasAddBlockStoragesRequestV1Dot4(*reqState)
 	_, _, err := req.Execute()
 	return err
 }
 
-func MapInstanceGroupResponses(sdkResp []epas.InstanceGroupResponse) []database.InstanceGroupResponse {
+func MapInstanceGroupResponses(sdkResp []epas.InstanceGroupResponseWithLocalIp) []database.InstanceGroupResponse {
 	if sdkResp == nil {
 		return nil
 	}
@@ -308,30 +325,51 @@ func MapInstanceGroupResponses(sdkResp []epas.InstanceGroupResponse) []database.
 	for i, ig := range sdkResp {
 		bsGroups := make([]database.BlockStorageGroupResponse, len(ig.BlockStorageGroups))
 		for j, bs := range ig.BlockStorageGroups {
+			var maxIops, maxThroughput int32
+			if v := bs.MaxIops.Get(); v != nil {
+				maxIops = *v
+			}
+			if v := bs.MaxThroughput.Get(); v != nil {
+				maxThroughput = *v
+			}
 			bsGroups[j] = database.BlockStorageGroupResponse{
-				Id:         bs.Id,
-				Name:       bs.Name,
-				RoleType:   string(bs.RoleType),
-				SizeGb:     bs.SizeGb,
-				VolumeType: string(bs.VolumeType),
+				Id:            bs.Id,
+				Name:          bs.Name,
+				RoleType:      string(bs.RoleType),
+				SizeGb:        bs.SizeGb,
+				VolumeType:    string(bs.VolumeType),
+				MaxIops:       maxIops,
+				MaxThroughput: maxThroughput,
 			}
 		}
 
 		instances := make([]database.InstanceResponse, len(ig.Instances))
 		for j, it := range ig.Instances {
-			var pubIP, serviceIP string
+			var pubIP, serviceIP, pubAddr, zoneName, localIP string
 			if it.ServiceIpAddress.Get() != nil {
 				serviceIP = *it.ServiceIpAddress.Get()
 			}
 			if it.PublicIpId.Get() != nil {
 				pubIP = *it.PublicIpId.Get()
 			}
+			if it.PublicIpAddress.Get() != nil {
+				pubAddr = *it.PublicIpAddress.Get()
+			}
+			if it.Zone.Get() != nil {
+				zoneName = *it.Zone.Get()
+			}
+			if it.LocalIpAddress.Get() != nil {
+				localIP = *it.LocalIpAddress.Get()
+			}
 
 			instances[j] = database.InstanceResponse{
 				Name:             it.Name,
 				PublicIpId:       pubIP,
+				PublicIpAddress:  pubAddr,
 				RoleType:         string(it.RoleType),
 				ServiceIpAddress: serviceIP,
+				ZoneName:         zoneName,
+				LocalIpAddress:   localIP,
 			}
 		}
 
@@ -345,4 +383,28 @@ func MapInstanceGroupResponses(sdkResp []epas.InstanceGroupResponse) []database.
 	}
 
 	return result
+}
+
+// SetMaintenance sets or updates the weekly maintenance window. startHour and
+// startMinute are the HH and mm of the HHMM start time.
+func (client *Client) SetMaintenance(ctx context.Context, clusterId string, startDayOfWeek string, startHour string, startMinute string, termHour string) error {
+	day, err := epas.NewDayOfWeekFromValue(startDayOfWeek)
+	if err != nil {
+		return err
+	}
+	req := client.sdkClient.EpasV1EpasMaintenanceApiAPI.EpasSetMaintenance(ctx, clusterId)
+	req = req.MaintenanceRequest(epas.MaintenanceRequest{
+		StartDayOfWeek: *day,
+		StartTime:      startHour,
+		StartMinute:    startMinute,
+		TermHour:       termHour,
+	})
+	_, _, err = req.Execute()
+	return err
+}
+
+// UnsetMaintenance removes the weekly maintenance window.
+func (client *Client) UnsetMaintenance(ctx context.Context, clusterId string) error {
+	_, _, err := client.sdkClient.EpasV1EpasMaintenanceApiAPI.EpasUnsetMaintenance(ctx, clusterId).Execute()
+	return err
 }

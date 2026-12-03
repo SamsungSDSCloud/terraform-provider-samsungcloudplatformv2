@@ -6,19 +6,22 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/cachestore"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	databaseUtils "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpCachestore "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/cachestore/1.2"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/cachestore"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	databaseUtils "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
+	dbCluster "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database/cluster"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpCachestore "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/cachestore/1.3"
+	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int32planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -26,9 +29,10 @@ import (
 )
 
 var (
-	_ resource.Resource                = &cachestoreClusterResource{}
-	_ resource.ResourceWithConfigure   = &cachestoreClusterResource{}
-	_ resource.ResourceWithImportState = &cachestoreClusterResource{}
+	_ resource.Resource                   = &cachestoreClusterResource{}
+	_ resource.ResourceWithConfigure      = &cachestoreClusterResource{}
+	_ resource.ResourceWithImportState    = &cachestoreClusterResource{}
+	_ resource.ResourceWithValidateConfig = &cachestoreClusterResource{}
 )
 
 // Reusable description fragments to avoid duplicated string literals.
@@ -84,6 +88,9 @@ func (r *cachestoreClusterResource) Schema(_ context.Context, _ resource.SchemaR
 				MarkdownDescription: databaseUtils.DescHAAvailability +
 					databaseUtils.DescExampleFalse,
 				Required: true,
+				PlanModifiers: []planmodifier.Bool{
+					databaseUtils.ImmutableBool(),
+				},
 			},
 			common.ToSnakeCase("NatEnabled"): schema.BoolAttribute{
 				Description: databaseUtils.DescNATAvailability +
@@ -91,6 +98,9 @@ func (r *cachestoreClusterResource) Schema(_ context.Context, _ resource.SchemaR
 				MarkdownDescription: databaseUtils.DescNATAvailability +
 					databaseUtils.DescExampleFalse,
 				Required: true,
+				PlanModifiers: []planmodifier.Bool{
+					databaseUtils.ImmutableBool(),
+				},
 			},
 			common.ToSnakeCase("InitConfigOption"): schema.SingleNestedAttribute{
 				Description: "Init config option",
@@ -201,7 +211,31 @@ func (r *cachestoreClusterResource) Schema(_ context.Context, _ resource.SchemaR
 										MarkdownDescription: "Volume type \n  - example: 'SSD' \n",
 										Required:            true,
 										Validators: []validator.String{
-											stringvalidator.OneOf("SSD", "SSD_KMS", "HDD", "HDD_KMS"),
+											stringvalidator.OneOf(databaseUtils.VolumeTypes...),
+										},
+									},
+									common.ToSnakeCase("MaxIops"): schema.Int32Attribute{
+										Description:         "Maximum Iops. Required when volume_type is SSD_Provisioned.\n  - example: 10000\n  - min: 5000\n  - max: 20000",
+										MarkdownDescription: "Maximum Iops. Required when volume_type is SSD_Provisioned.\n  - example: 10000\n  - min: 5000\n  - max: 20000",
+										Optional:            true,
+										Computed:            true,
+										PlanModifiers: []planmodifier.Int32{
+											int32planmodifier.UseStateForUnknown(),
+										},
+										Validators: []validator.Int32{
+											int32validator.Between(databaseUtils.MaxIopsMin, databaseUtils.MaxIopsMax),
+										},
+									},
+									common.ToSnakeCase("MaxThroughput"): schema.Int32Attribute{
+										Description:         "Maximum throughput (MB/s). Required when volume_type is SSD_Provisioned.\n  - example: 500\n  - min: 250\n  - max: 1000",
+										MarkdownDescription: "Maximum throughput (MB/s). Required when volume_type is SSD_Provisioned.\n  - example: 500\n  - min: 250\n  - max: 1000",
+										Optional:            true,
+										Computed:            true,
+										PlanModifiers: []planmodifier.Int32{
+											int32planmodifier.UseStateForUnknown(),
+										},
+										Validators: []validator.Int32{
+											int32validator.Between(databaseUtils.MaxThroughputMin, databaseUtils.MaxThroughputMax),
 										},
 									},
 								},
@@ -253,6 +287,23 @@ func (r *cachestoreClusterResource) Schema(_ context.Context, _ resource.SchemaR
 										Description:         "Public IP ID (Required when NatEnabled=True)",
 										MarkdownDescription: "Public IP ID (Required when NatEnabled=True)",
 										Optional:            true,
+										Computed:            true,
+										PlanModifiers: []planmodifier.String{
+											stringplanmodifier.UseStateForUnknown(),
+										},
+									},
+									common.ToSnakeCase("ZoneName"): schema.StringAttribute{
+										Description:         "Zone name. The zone must be available in the region. Omit to use the cluster default zone.\n  - example: kr-west1-a",
+										MarkdownDescription: "Zone name. The zone must be available in the region. Omit to use the cluster default zone.\n  - example: kr-west1-a",
+										Optional:            true,
+										Computed:            true,
+										PlanModifiers: []planmodifier.String{
+											stringplanmodifier.UseStateForUnknown(),
+										},
+									},
+									common.ToSnakeCase("LocalIpAddress"): schema.StringAttribute{
+										Description:         "Local IP address. Not applicable to Cache Store; always null.\n  - example: 192.168.10.10",
+										MarkdownDescription: "Local IP address. Not applicable to Cache Store; always null.\n  - example: 192.168.10.10",
 										Computed:            true,
 										PlanModifiers: []planmodifier.String{
 											stringplanmodifier.UseStateForUnknown(),
@@ -324,7 +375,6 @@ func (r *cachestoreClusterResource) Schema(_ context.Context, _ resource.SchemaR
 						Computed:            true,
 						PlanModifiers: []planmodifier.Bool{
 							boolplanmodifier.UseNonNullStateForUnknown(),
-							databaseUtils.ImmutableBool(),
 						},
 					},
 				},
@@ -342,6 +392,9 @@ func (r *cachestoreClusterResource) Schema(_ context.Context, _ resource.SchemaR
 					databaseUtils.DescMaxLength20 +
 					databaseUtils.DescPatternAlpha,
 				Required: true,
+				PlanModifiers: []planmodifier.String{
+					databaseUtils.ImmutableString(),
+				},
 			},
 			common.ToSnakeCase("ReplicaCount"): schema.Int32Attribute{
 				Description:         "Replica count \n  - example: 0  \n",
@@ -354,18 +407,24 @@ func (r *cachestoreClusterResource) Schema(_ context.Context, _ resource.SchemaR
 				MarkdownDescription: "Service state \n  - example : 'RUNNING' (Create,Start) / 'STOPPED' (Stop) \n",
 				Required:            true,
 				Validators: []validator.String{
-					stringvalidator.OneOf("RUNNING", "STOPPED"),
+					stringvalidator.OneOf(databaseUtils.ServiceStates...),
 				},
 			},
 			common.ToSnakeCase("SubnetId"): schema.StringAttribute{
 				Description:         "Subnet ID\n  - example: 0c6d633730a9470c9cb3c66be1bc9249 \n",
 				MarkdownDescription: "Subnet ID\n  - example: 0c6d633730a9470c9cb3c66be1bc9249 \n",
 				Required:            true,
+				PlanModifiers: []planmodifier.String{
+					databaseUtils.ImmutableString(),
+				},
 			},
 			common.ToSnakeCase("Timezone"): schema.StringAttribute{
 				Description:         "Timezone \n  - example: 'Asia/Seoul' \n",
 				MarkdownDescription: "Timezone \n  - example: 'Asia/Seoul' \n",
 				Required:            true,
+				PlanModifiers: []planmodifier.String{
+					databaseUtils.ImmutableString(),
+				},
 			},
 			common.ToSnakeCase("ServiceWatchLogCollection"): schema.BoolAttribute{
 				Description:         "ServiceWatchLogCollection\n  - example: false  \n",
@@ -379,6 +438,10 @@ func (r *cachestoreClusterResource) Schema(_ context.Context, _ resource.SchemaR
 			},
 		},
 	}
+}
+
+func (r *cachestoreClusterResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	databaseUtils.ValidateBlockStorageQos(ctx, req.Config, &resp.Diagnostics)
 }
 
 func (r *cachestoreClusterResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
@@ -444,7 +507,7 @@ func (r *cachestoreClusterResource) Create(ctx context.Context, req resource.Cre
 	}
 
 	// Wait for cluster to become RUNNING
-	err = waitForClusterStatus(ctx, r.client, clusterId, []string{"CREATING"}, []string{"RUNNING"}, true)
+	err = dbCluster.WaitForStatus(ctx, r.clusterStatus, clusterId, []string{"CREATING"}, []string{"RUNNING"}, true)
 	if err != nil {
 		r.nullOutWriteOnlyFields(&plan)
 		resp.State.Set(ctx, plan)
@@ -457,14 +520,12 @@ func (r *cachestoreClusterResource) Create(ctx context.Context, req resource.Cre
 	}
 
 	// Call Read to refresh state with actual values
-	readReq := resource.ReadRequest{State: resp.State}
-	readResp := &resource.ReadResponse{State: resp.State}
-	r.Read(ctx, readReq, readResp)
-	resp.State = readResp.State
+	dbCluster.ApplyCreateTags(ctx, r.clients, "cachestore", "cache-store", clusterId, plan.Tags, &resp.State, &resp.Diagnostics)
+	resp.State = databaseUtils.RefreshState(ctx, resp.State, r.Read, &resp.Diagnostics)
 }
 
 func (r *cachestoreClusterResource) MapGetResponseToState(ctx context.Context,
-	resp *scpCachestore.RedisClusterDetailResponseV1Dot1, plan cachestore.ClusterResource, tagsMap types.Map) (cachestore.ClusterResource, error) {
+	resp *scpCachestore.RedisClusterDetailResponseV1Dot3, plan cachestore.ClusterResource, tagsMap types.Map) (cachestore.ClusterResource, error) {
 
 	var allowableIpAddresses types.Set
 	if len(resp.AllowableIpAddresses) == 0 {
@@ -563,7 +624,7 @@ func (r *cachestoreClusterResource) Read(ctx context.Context, req resource.ReadR
 	}
 
 	// read Tag
-	tagsMap, err := tag.GetTags(r.clients, "cachestore", "cache-store", state.Id.ValueString(), false)
+	tagsMap, err := dbCluster.ReadTags(ctx, r.clients, "cachestore", "cache-store", state.Id.ValueString(), state.Tags)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error Reading Tag",
@@ -571,7 +632,6 @@ func (r *cachestoreClusterResource) Read(ctx context.Context, req resource.ReadR
 		)
 		return
 	}
-	tagsMap = common.NullTagCheck(tagsMap, state.Tags)
 
 	newState, err := r.MapGetResponseToState(ctx, data, state, tagsMap)
 	if err != nil {
@@ -590,51 +650,15 @@ func (r *cachestoreClusterResource) Read(ctx context.Context, req resource.ReadR
 }
 
 func (r *cachestoreClusterResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	handlers := []*cachestore.UpdateHandler{
-		{
-			Fields:  []string{"ServiceState"},
-			Handler: r.handlerUpdateClusterState,
-		},
-		{
-			Fields:  []string{"InitConfigOption"},
-			Handler: r.handlerUpdateClusterInitConfig,
-		},
-		{
-			Fields:  []string{"AllowableIpAddresses"},
-			Handler: r.handlerUpdateClusterAllowableIpAddresses,
-		},
-		{
-			Fields:  []string{"InstanceGroups"},
-			Handler: r.handlerUpdateInstanceGroups,
-		},
-		{
-			Fields:  []string{"Tags"},
-			Handler: r.handlerUpdateTag,
-		},
-	}
-
 	var plan cachestore.ClusterResource
 	var state cachestore.ClusterResource
-	diags := req.Plan.Get(ctx, &plan)
-	diags.Append(req.State.Get(ctx, &state)...)
-	resp.Diagnostics.Append(diags...)
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	var settableFields []string
-	for attrName, attribute := range req.Plan.Schema.GetAttributes() {
-		if attribute.IsRequired() || attribute.IsOptional() {
-			settableFields = append(settableFields, databaseUtils.SnakeToPascal(attrName))
-		}
-	}
-
-	changeFields, err := databaseUtils.GetChangedFields(plan, state, settableFields)
-	if err != nil {
-		return
-	}
-
-	immutableFields := []string{"id", "MaintenanceOption", "DbaasEngineVersionId", "HaEnabled", "NatEnabled", "InstanceNamePrefix", "Name", "SubnetId", "Timezone", "ServiceWatchLogCollection"}
+	immutableFields := []string{"id", "DbaasEngineVersionId", "HaEnabled", "NatEnabled", "InstanceNamePrefix", "Name", "SubnetId", "Timezone", "ServiceWatchLogCollection"}
 
 	// InitConfigOption is immutable except for BackupOption: guard it only when a
 	// field other than BackupOption changed.
@@ -644,94 +668,27 @@ func (r *cachestoreClusterResource) Update(ctx context.Context, req resource.Upd
 		immutableFields = append(immutableFields, "InitConfigOption")
 	}
 
-	// Reject changes to immutable fields, reporting only the fields actually changed.
-	if violated := databaseUtils.OverlapFields(immutableFields, changeFields); len(violated) > 0 {
-		resp.Diagnostics.AddError(
-			"Error Updating Cluster",
-			"Immutable fields cannot be modified: "+strings.Join(violated, ", "),
-		)
-		return
+	handlers := []databaseUtils.UpdateHandler{
+		{Fields: []string{"ServiceState"}, Handler: r.handlerUpdateClusterState},
+		{Fields: []string{"MaintenanceOption"}, Handler: r.handlerUpdateMaintenance},
+		{Fields: []string{"InitConfigOption"}, Handler: r.handlerUpdateClusterInitConfig},
+		{Fields: []string{"AllowableIpAddresses"}, Handler: r.handlerUpdateClusterAllowableIpAddresses},
+		{Fields: []string{"InstanceGroups"}, Handler: r.handlerUpdateInstanceGroups},
+		{Fields: []string{"Tags"}, Handler: r.handlerUpdateTag},
 	}
 
-	// Dispatch each handler whose fields changed.
-	for _, h := range handlers {
-		if !databaseUtils.IsOverlapFields(h.Fields, changeFields) {
-			continue
-		}
-		if err := h.Handler(ctx, req, resp); err != nil {
-			resp.Diagnostics.AddError(
-				"Error Updating Cluster",
-				"Could not update cluster, unexpected error: "+err.Error(),
-			)
-			return
-		}
-	}
-
-	diags = resp.State.Set(ctx, &plan)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	readReq := resource.ReadRequest{
-		State: resp.State,
-	}
-	readResp := &resource.ReadResponse{
-		State: resp.State,
-	}
-	r.Read(ctx, readReq, readResp)
-	resp.State = readResp.State
+	databaseUtils.RunUpdate(ctx, req, resp, plan, state, immutableFields, handlers, r.Read)
 }
 
 func (r *cachestoreClusterResource) handlerUpdateClusterState(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) error {
-	var plan cachestore.ClusterResource
-	var state cachestore.ClusterResource
-	diags := req.Plan.Get(ctx, &plan)
-	diags.Append(req.State.Get(ctx, &state)...)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return fmt.Errorf("failed to read plan or state")
-	}
+	return dbCluster.UpdateServiceState(ctx, req, resp, r.client, r.clusterStatus)
+}
 
-	currentState := state.ServiceState.ValueString()
-	desiredState := plan.ServiceState.ValueString()
-
-	if currentState == desiredState {
-		return nil
-	}
-
-	// 현재 상태가 전이 중(STOPPING/STARTING)이면 별도 명령 없이 종료 상태가 될 때까지 대기한다.
-	currentState, settleErr := databaseUtils.WaitForSettledState(ctx, currentState, plan.Id.ValueString(),
-		func(ctx context.Context, clusterId string, pendingStates, targetStates []string) error {
-			return waitForClusterStatus(ctx, r.client, clusterId, pendingStates, targetStates, true)
-		})
-	if settleErr != nil {
-		return settleErr
-	}
-
-	// 전이 대기 후 이미 목표 상태에 도달했으면 종료한다.
-	if currentState == desiredState {
-		return nil
-	}
-
-	// state에 따라 start, stop 구분
-	transition, ok := databaseUtils.GetStateTransitions(r.client)[currentState][desiredState]
-	if !ok || transition == nil {
-		return fmt.Errorf("unsupported service_state transition: %q -> %q (allowed transitions: STOPPED->RUNNING, RUNNING->STOPPED)", currentState, desiredState)
-	}
-
-	err := transition(ctx, plan.Id.ValueString())
-	if err != nil {
-		return err
-	}
-
-	pendingStates := databaseUtils.GetPendingStates(currentState)
-	err = waitForClusterStatus(ctx, r.client, plan.Id.ValueString(), pendingStates, []string{desiredState}, true)
-	if err != nil {
-		return err
-	}
-
-	return nil
+func (r *cachestoreClusterResource) handlerUpdateMaintenance(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) error {
+	return dbCluster.UpdateMaintenance(ctx, req, resp, dbCluster.MaintenanceOps{
+		Set:   r.client.SetMaintenance,
+		Unset: r.client.UnsetMaintenance,
+	}, r.clusterStatus)
 }
 
 func (r *cachestoreClusterResource) handlerUpdateClusterInitConfig(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) error {
@@ -755,41 +712,20 @@ func (r *cachestoreClusterResource) handlerUpdateClusterInitConfig(ctx context.C
 		backupPlan = plan.InitConfigOption.BackupOption
 	}
 
-	// 1. backup 최초 설정
-	if isEmpty(backupState) && !isEmpty(backupPlan) {
-		startingTimeHour := backupPlan.StartingTimeHour.ValueString()
-		retentionPeriodDay := backupPlan.RetentionPeriodDay.ValueString()
-
-		err := r.client.SetBackup(ctx, clusterId, startingTimeHour, retentionPeriodDay)
-		if err != nil {
+	switch databaseUtils.DecideBackupAction(isEmpty(backupState), isEmpty(backupPlan), reflect.DeepEqual(backupState, backupPlan)) {
+	case databaseUtils.BackupSet:
+		if err := r.client.SetBackup(ctx, clusterId, backupPlan.StartingTimeHour.ValueString(), backupPlan.RetentionPeriodDay.ValueString()); err != nil {
 			return err
 		}
-	}
-
-	// 2. backup 설정 변경
-	if !isEmpty(backupState) && !isEmpty(backupPlan) && !reflect.DeepEqual(backupState, backupPlan) {
-		startingTimeHour := backupPlan.StartingTimeHour.ValueString()
-		retentionPeriodDay := backupPlan.RetentionPeriodDay.ValueString()
-
-		err := r.client.SetBackup(ctx, clusterId, startingTimeHour, retentionPeriodDay)
-		if err != nil {
+	case databaseUtils.BackupUnset:
+		if err := r.client.UnSetBackup(ctx, clusterId); err != nil {
 			return err
 		}
+	default:
+		return nil
 	}
 
-	// 3. bacup 설정 삭제
-	if !isEmpty(backupState) && isEmpty(backupPlan) {
-		err := r.client.UnSetBackup(ctx, clusterId)
-		if err != nil {
-			return err
-		}
-	}
-
-	err := waitForClusterStatus(ctx, r.client, plan.Id.ValueString(), []string{"EDITING"}, []string{"RUNNING"}, true)
-	if err != nil {
-		return err
-	}
-	return nil
+	return dbCluster.WaitForRunning(ctx, r.clusterStatus, clusterId)
 }
 
 func isEmpty(sp cachestore.BackupOption) bool {
@@ -797,211 +733,36 @@ func isEmpty(sp cachestore.BackupOption) bool {
 }
 
 func (r *cachestoreClusterResource) handlerUpdateClusterAllowableIpAddresses(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) error {
-	var plan cachestore.ClusterResource
-	var state cachestore.ClusterResource
-	diags := req.Plan.Get(ctx, &plan)
-	diags.Append(req.State.Get(ctx, &state)...)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return fmt.Errorf("failed to read plan or state")
-	}
-
-	clusterId := plan.Id.ValueString()
-
-	addedIPs, removedIps := databaseUtils.CompareIPAddresses(state.AllowableIpAddresses, plan.AllowableIpAddresses)
-
-	err := r.client.SetSecurityGroupRules(ctx, clusterId, addedIPs, removedIps)
-	if err != nil {
-		return err
-	}
-
-	err = waitForClusterStatus(ctx, r.client, plan.Id.ValueString(), []string{"EDITING"}, []string{"RUNNING"}, true)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return dbCluster.UpdateAllowableIpAddresses(ctx, req, resp, r.client.SetSecurityGroupRules, r.clusterStatus)
 }
 
 func (r *cachestoreClusterResource) handlerUpdateInstanceGroups(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) error {
-	var plan cachestore.ClusterResource
-	var state cachestore.ClusterResource
-	diags := req.Plan.Get(ctx, &plan)
-	diags.Append(req.State.Get(ctx, &state)...)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return fmt.Errorf("failed to read plan or state")
-	}
-
-	var planIGs []databaseUtils.InstanceGroup
-	plan.InstanceGroups.ElementsAs(ctx, &planIGs, false)
-	var stateIGs []databaseUtils.InstanceGroup
-	state.InstanceGroups.ElementsAs(ctx, &stateIGs, false)
-
-	// Match instance groups to prior state by role_type rather than by list position,
-	// so reordering (or adding) a group does not misattribute a change to the group that
-	// shifted, and appending a group cannot index past stateIGs.
-	stateIGByRole := make(map[string]databaseUtils.InstanceGroup, len(stateIGs))
-	for _, sg := range stateIGs {
-		if _, exists := stateIGByRole[sg.RoleType.ValueString()]; !exists {
-			stateIGByRole[sg.RoleType.ValueString()] = sg
-		}
-	}
-
-	for i := 0; i < len(planIGs); i++ {
-		desiredInstanceGroup := planIGs[i]
-		currentInstanceGroup, matched := stateIGByRole[desiredInstanceGroup.RoleType.ValueString()]
-		if !matched {
-			// New instance group with no prior state; nothing to update in place.
-			continue
-		}
-
-		instanceGroupFields := []string{"Instances", "RoleType", "ServerTypeName"}
-
-		changedFields, err := databaseUtils.GetChangedFields(desiredInstanceGroup, currentInstanceGroup, instanceGroupFields)
-		if err != nil {
-			return err
-		}
-
-		var currentBS []databaseUtils.BlockStorageGroup
-		currentInstanceGroup.BlockStorageGroups.ElementsAs(ctx, &currentBS, false)
-		var desiredBS []databaseUtils.BlockStorageGroup
-		desiredInstanceGroup.BlockStorageGroups.ElementsAs(ctx, &desiredBS, false)
-
-		if !reflect.DeepEqual(currentBS, desiredBS) {
-			changedFields = append(changedFields, "BlockStorageGroups")
-		}
-
-		immutableFields := []string{"RoleType"}
-
-		if databaseUtils.IsOverlapFields(immutableFields, changedFields) {
-			return fmt.Errorf("immutable fields cannot be modified: %s", strings.Join(immutableFields, ", "))
-		}
-
-		if databaseUtils.IsOverlapFields([]string{"Instances"}, changedFields) {
-			return fmt.Errorf("operation not permitted for INSTANCE type: modifying instances is not supported")
-		}
-
-		if len(changedFields) > 0 {
-			// ServerTypeName Update
-			if databaseUtils.IsOverlapFields(changedFields, []string{"ServerTypeName"}) {
-				err := r.client.SetServerType(ctx, currentInstanceGroup.Id.ValueString(), desiredInstanceGroup.ServerTypeName.ValueString())
-				if err != nil {
-					return err
-				}
-			}
-
-			// BlockStorageGroups Update
-			if databaseUtils.IsOverlapFields(changedFields, []string{"BlockStorageGroups"}) {
-
-				bsPlan, err := databaseUtils.PlanBlockStorageUpdate(currentBS, desiredBS)
-				if err != nil {
-					return err
-				}
-				if len(bsPlan.Adds) > 0 || len(bsPlan.Removed) > 0 {
-					return fmt.Errorf("operation not permitted for BLOCK_STORAGE_GROUP type: the cachestore product does not support the addition of storage, so the addition of block storage in instances is restricted")
-				}
-				for _, resize := range bsPlan.Resizes {
-					if err := r.client.SetBlockStorageSize(ctx, resize.Id, resize.SizeGb); err != nil {
-						return err
-					}
-				}
-
-			}
-
-			// wait for 구현
-			err = waitForClusterStatus(ctx, r.client, plan.Id.ValueString(), []string{"EDITING"}, []string{"RUNNING"}, true)
-			if err != nil {
-				return err
-			}
-
-		}
-	}
-
-	return nil
+	return dbCluster.UpdateInstanceGroups(ctx, req, resp, dbCluster.InstanceGroupOps{
+		Product:       "cachestore",
+		SetServerType: r.client.SetServerType,
+		ResizeBlockStorage: func(ctx context.Context, id string, sizeGb int32, maxIops, maxThroughput *int32) error {
+			return r.client.ResizeBlockStorage(ctx, id, sizeGb, dbCluster.Deref(maxIops), dbCluster.Deref(maxThroughput))
+		},
+	}, r.clusterStatus)
 }
 
 func (r *cachestoreClusterResource) handlerUpdateTag(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) error {
-	var plan cachestore.ClusterResource
-	var state cachestore.ClusterResource
-	diags := req.Plan.Get(ctx, &plan)
-	diags.Append(req.State.Get(ctx, &state)...)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return fmt.Errorf("failed to read plan or state")
-	}
-
-	// Update
-	_, err := tag.UpdateTags(r.clients, "cachestore", "cache-store", plan.Id.ValueString(), plan.Tags.Elements(), false)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return dbCluster.UpdateTags(ctx, req, resp, r.clients, "cachestore", "cache-store")
 }
 
 func (r *cachestoreClusterResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var state cachestore.ClusterResource
-	diags := req.State.Get(ctx, &state)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	// cluster id 반환
-	clusterId := state.Id.ValueString()
-
-	// Delete cluster
-	err := r.client.DeleteCluster(ctx, clusterId)
-	if err != nil {
-		detail := client.GetDetailFromError(err)
-		resp.Diagnostics.AddError(
-			"Error Deleting cluster",
-			"Could not delete cluster, unexpected error: "+err.Error()+"\nReason: "+detail,
-		)
-		return
-	}
-	// wait for 구현
-	err = waitForClusterStatus(ctx, r.client, clusterId, []string{"TERMINATING"}, []string{"TERMINATED"}, false)
-	if err != nil {
-		if err.Error() != "404 Not Found" {
-			resp.Diagnostics.AddError(
-				"Error reading server",
-				"Could not read server, unexpected error: "+err.Error(),
-			)
-			return
-		}
-	}
+	dbCluster.Delete(ctx, req, resp, r.client.DeleteCluster, r.clusterStatus)
 }
 
 func (r *cachestoreClusterResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
 
-func waitForClusterStatus(ctx context.Context, csClient *cachestore.Client, id string, pendingStates []string, targetStates []string, errorOnNotFound bool) error {
-	return client.WaitForStatus(ctx, nil, pendingStates, targetStates, func() (interface{}, string, error) {
-		info, httpStatus, err := csClient.GetCluster(ctx, id)
-		if httpStatus == 200 {
-			currentState := string(info.ServiceState)
-			for _, s := range pendingStates {
-				if s == currentState {
-					return info, currentState, nil
-				}
-			}
-			for _, s := range targetStates {
-				if s == currentState {
-					return info, currentState, nil
-				}
-			}
-			return nil, "", fmt.Errorf("cluster with id=%s transitioned to unexpected state: %s", id, currentState)
-		} else if httpStatus == 404 {
-			if errorOnNotFound {
-				return nil, "", fmt.Errorf("cluster with id=%s not found", id)
-			}
-			return info, "TERMINATED", nil
-		} else if err != nil {
-			return nil, "", err
-		}
-		return info, string(info.ServiceState), nil
-	}, -1, -1, -1, -1)
+// clusterStatus adapts GetCluster to dbCluster.StatusGetter.
+func (r *cachestoreClusterResource) clusterStatus(ctx context.Context, clusterId string) (string, int, error) {
+	info, httpStatus, err := r.client.GetCluster(ctx, clusterId)
+	if info == nil {
+		return "", httpStatus, err
+	}
+	return string(info.ServiceState), httpStatus, err
 }

@@ -4,8 +4,10 @@ import "fmt"
 
 // BlockStorageResize describes an in-place size change of an existing block storage.
 type BlockStorageResize struct {
-	Id     string
-	SizeGb int32
+	Id            string
+	SizeGb        int32
+	MaxIops       int32
+	MaxThroughput int32
 }
 
 // BlockStorageUpdatePlan is the identity-matched classification of a desired block
@@ -52,8 +54,15 @@ func PlanBlockStorageUpdate(currentBS, desiredBS []BlockStorageGroup) (BlockStor
 			d.VolumeType.ValueString() != cur.VolumeType.ValueString() {
 			return plan, fmt.Errorf("immutable fields cannot be modified: RoleType, VolumeType")
 		}
-		if d.SizeGb.ValueInt32() != cur.SizeGb.ValueInt32() {
-			plan.Resizes = append(plan.Resizes, BlockStorageResize{Id: id, SizeGb: d.SizeGb.ValueInt32()})
+		if d.SizeGb.ValueInt32() != cur.SizeGb.ValueInt32() ||
+			d.MaxIops.ValueInt32() != cur.MaxIops.ValueInt32() ||
+			d.MaxThroughput.ValueInt32() != cur.MaxThroughput.ValueInt32() {
+			plan.Resizes = append(plan.Resizes, BlockStorageResize{
+				Id:            id,
+				SizeGb:        d.SizeGb.ValueInt32(),
+				MaxIops:       d.MaxIops.ValueInt32(),
+				MaxThroughput: d.MaxThroughput.ValueInt32(),
+			})
 			resizesByRoleVolume[roleVolumeKey] = true
 		}
 	}

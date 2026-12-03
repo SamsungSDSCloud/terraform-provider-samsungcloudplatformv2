@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	vpcv1d3 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/vpcv1d3"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/config"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	vpcv1d3 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/vpcv1d3"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/config"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -45,14 +45,15 @@ func TestAccVpcResource(t *testing.T) {
 			{ // step1. create with description = null (verifies null-description fix — API returns default)
 				PreConfig: func() { t.Log("[CREATE] creating VPC with null description") },
 				Config: testAccVpcConfigNullDesc(vpcParams{
-					name: name,
-					cidr: "192.168.0.0/16",
-					tags: `env = "test"`,
+					name:     name,
+					cidr:     "192.168.0.0/16",
+					zoneType: "PUBLIC",
+					tags:     `env = "test"`,
 				}),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "description", ""),
-					resource.TestCheckResourceAttrSet(resourceName, "vpc.zone_type"),
-					resource.TestCheckResourceAttrSet(resourceName, "vpc.zones.#"),
+					resource.TestCheckResourceAttr(resourceName, "zone_type", "PUBLIC"),
+					resource.TestCheckResourceAttr(resourceName, "vpc.zone_type", "PUBLIC"),
 					captureVpcId(resourceName),
 				),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
@@ -63,17 +64,18 @@ func TestAccVpcResource(t *testing.T) {
 			},
 			{ // step2. update description
 				PreConfig: func() { t.Log("[UPDATE] changing description") },
-				Config:    testAccVpcConfig(vpcParams{name: name, description: "updated description", cidr: "192.168.0.0/16", tags: `env = "test"`}),
+				Config:    testAccVpcConfig(vpcParams{name: name, description: "updated description", cidr: "192.168.0.0/16", zoneType: "PUBLIC", tags: `env = "test"`}),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "name", name),
 					resource.TestCheckResourceAttr(resourceName, "description", "updated description"),
 					resource.TestCheckResourceAttr(resourceName, "cidr", "192.168.0.0/16"),
+					resource.TestCheckResourceAttr(resourceName, "zone_type", "PUBLIC"),
 					resource.TestCheckResourceAttr(resourceName, "tags.env", "test"),
 				),
 			},
 			{ // step3. import state check
 				PreConfig:               func() { t.Log("[IMPORT] importing by ID") },
-				Config:                  testAccVpcConfig(vpcParams{name: name, description: "updated description", cidr: "192.168.0.0/16", tags: `env = "test"`}),
+				Config:                  testAccVpcConfig(vpcParams{name: name, description: "updated description", cidr: "192.168.0.0/16", zoneType: "PUBLIC", tags: `env = "test"`}),
 				ResourceName:            resourceName,
 				ImportState:             true,
 				ImportStateVerify:       true,
@@ -98,6 +100,7 @@ type vpcParams struct {
 	name        string
 	description string
 	cidr        string
+	zoneType    string
 	tags        string // tags block body, e.g. `env = "test"`
 }
 
@@ -107,11 +110,12 @@ func testAccVpcConfig(p vpcParams) string {
 			name        = %q
 			description = %q
 			cidr        = %q
+			zone_type   = %q
 			tags = {
 				%s
 			}
 		}
-	`, p.name, p.description, p.cidr, p.tags)
+	`, p.name, p.description, p.cidr, p.zoneType, p.tags)
 }
 
 func testAccVpcConfigNullDesc(p vpcParams) string {
@@ -120,11 +124,12 @@ func testAccVpcConfigNullDesc(p vpcParams) string {
 			name        = %q
 			description = null
 			cidr        = %q
+			zone_type   = %q
 			tags = {
 				%s
 			}
 		}
-	`, p.name, p.cidr, p.tags)
+	`, p.name, p.cidr, p.zoneType, p.tags)
 }
 
 // -----------------------------------------------------------------------

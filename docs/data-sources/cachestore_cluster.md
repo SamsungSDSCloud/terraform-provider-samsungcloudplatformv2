@@ -140,6 +140,10 @@ Read-Only:
 
 - `id` (String) Block storage group ID
   - example: YOUR RESOURCE'S ID
+- `max_iops` (Number) Maximum IOPS. Null unless volume_type is SSD_Provisioned.
+  - example: 10000
+- `max_throughput` (Number) Maximum throughput (MB/s). Null unless volume_type is SSD_Provisioned.
+  - example: 500
 - `name` (String) Block storage group name
   - example: cluster-Disk-00
 - `role_type` (String) Block storage role type
@@ -155,6 +159,8 @@ Read-Only:
 
 Read-Only:
 
+- `local_ip_address` (String) Local IP address. Not applicable to Cache Store; always null.
+  - example: 192.168.10.10
 - `name` (String) Instance name
   - example: test001
 - `public_ip_id` (String) Public IP ID
@@ -163,6 +169,10 @@ Read-Only:
   - example: MASTER
 - `service_ip_address` (String) User subnet IP address
   - example: 192.168.4.22
+- `zone` (String) Zone reported by the API. Use zone_name for input.
+  - example: kr-west1-a
+- `zone_name` (String) Zone name
+  - example: kr-west1-a
 
 
 

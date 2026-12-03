@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/servicewatch"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/servicewatch"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -150,7 +150,7 @@ func (d *serviceWatchLogGroupDataSource) Read(ctx context.Context, req datasourc
 				": 404 Not Found\nReason: No Log Group found with ID " + state.LogGroupId.ValueString()
 		} else { // 일반적인 Error 처리
 			detail := client.GetDetailFromError(err)
-			detailMessage = "Could not read Dashboard ID " + state.LogGroupId.ValueString() + ": " + err.Error() + "\nReason: " + detail
+			detailMessage = "Could not read Log Group ID " + state.LogGroupId.ValueString() + ": " + err.Error() + "\nReason: " + detail
 		}
 		resp.Diagnostics.AddError("Error Reading Log Group", detailMessage)
 		return

@@ -45,6 +45,11 @@ variable "id" {
 <a id="nestedatt--cluster"></a>
 ### Nested Schema for `cluster`
 
+Optional:
+
+- `local_subnet_id` (String) Local Subnet ID
+  - example: YOUR RESOURCE'S LOCAL_SUBNET_ID
+
 Read-Only:
 
 - `account_id` (String) The identifier of the account that owns the endpoint.
@@ -192,6 +197,10 @@ Read-Only:
 
 - `id` (String) Block storage group ID
   - example: YOUR RESOURCE'S ID
+- `max_iops` (Number) Max iops
+  - example: 5000
+- `max_throughput` (Number) Max Throughput
+  - example: 250
 - `name` (String) Block storage group name
   - example: cluster-Disk-00
 - `role_type` (String) Block storage role type
@@ -207,6 +216,8 @@ Read-Only:
 
 Read-Only:
 
+- `local_ip_address` (String) Local IP Address
+  - example: 192.168.10.10
 - `name` (String) Instance name
   - example: test001
 - `public_ip_id` (String) Public IP ID
@@ -215,6 +226,8 @@ Read-Only:
   - example: ACTIVE
 - `service_ip_address` (String) User subnet IP address
   - example: 192.168.4.22
+- `zone_name` (String) Zone
+  - example: kr-west-1a
 
 
 

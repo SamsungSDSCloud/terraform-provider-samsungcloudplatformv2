@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	sdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/iam-identity-center/1.6"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	sdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/iam-identity-center/1.6"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 )
 

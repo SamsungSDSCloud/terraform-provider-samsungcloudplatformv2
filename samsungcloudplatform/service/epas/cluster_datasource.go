@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/epas"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/epas"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -203,6 +203,16 @@ func (d *epasClusterDataSource) Schema(_ context.Context, _ datasource.SchemaReq
 												MarkdownDescription: "Volume type\n  - example: SSD",
 												Computed:            true,
 											},
+											common.ToSnakeCase("MaxIops"): schema.Int32Attribute{
+												Description:         "Maximum IOPS. Null unless volume_type is SSD_PROVISIONED.\n  - example: 10000",
+												MarkdownDescription: "Maximum IOPS. Null unless volume_type is SSD_PROVISIONED.\n  - example: 10000",
+												Computed:            true,
+											},
+											common.ToSnakeCase("MaxThroughput"): schema.Int32Attribute{
+												Description:         "Maximum throughput (MB/s). Null unless volume_type is SSD_PROVISIONED.\n  - example: 500",
+												MarkdownDescription: "Maximum throughput (MB/s). Null unless volume_type is SSD_PROVISIONED.\n  - example: 500",
+												Computed:            true,
+											},
 										},
 									},
 								},
@@ -229,6 +239,16 @@ func (d *epasClusterDataSource) Schema(_ context.Context, _ datasource.SchemaReq
 											common.ToSnakeCase("PublicIpId"): schema.StringAttribute{
 												Description:         "Public IP ID\n  - example: 90a68b14850741598ecacd0eb190873e",
 												MarkdownDescription: "Public IP ID\n  - example: 90a68b14850741598ecacd0eb190873e",
+												Computed:            true,
+											},
+											common.ToSnakeCase("ZoneName"): schema.StringAttribute{
+												Description:         "Zone name\n  - example: kr-west1-a",
+												MarkdownDescription: "Zone name\n  - example: kr-west1-a",
+												Computed:            true,
+											},
+											common.ToSnakeCase("LocalIpAddress"): schema.StringAttribute{
+												Description:         "Local IP address. Null if not used.\n  - example: 192.168.10.10",
+												MarkdownDescription: "Local IP address. Null if not used.\n  - example: 192.168.10.10",
 												Computed:            true,
 											},
 										},
@@ -312,6 +332,11 @@ func (d *epasClusterDataSource) Schema(_ context.Context, _ datasource.SchemaReq
 					common.ToSnakeCase("SubnetId"): schema.StringAttribute{
 						Description:         "Subnet ID\n  - example: 0c6d633730a9470c9cb3c66be1bc9249",
 						MarkdownDescription: "Subnet ID\n  - example: 0c6d633730a9470c9cb3c66be1bc9249",
+						Computed:            true,
+					},
+					common.ToSnakeCase("LocalSubnetId"): schema.StringAttribute{
+						Description:         "Local subnet ID. Empty if not used.\n  - example: 1ddd7f1e4a8a43ed8b82d70cade0b322",
+						MarkdownDescription: "Local subnet ID. Empty if not used.\n  - example: 1ddd7f1e4a8a43ed8b82d70cade0b322",
 						Computed:            true,
 					},
 					common.ToSnakeCase("Timezone"): schema.StringAttribute{
@@ -432,11 +457,13 @@ func (d *epasClusterDataSource) Read(ctx context.Context, req datasource.ReadReq
 		var BlockStorage []database.BlockStorageGroup
 		for _, blockStorage := range instanceGroup.BlockStorageGroups {
 			BlockStorage = append(BlockStorage, database.BlockStorageGroup{
-				Id:         types.StringValue(blockStorage.Id),
-				Name:       types.StringValue(blockStorage.Name),
-				RoleType:   types.StringValue(string(blockStorage.RoleType)),
-				SizeGb:     types.Int32Value(blockStorage.SizeGb),
-				VolumeType: types.StringValue(string(blockStorage.VolumeType)),
+				Id:            types.StringValue(blockStorage.Id),
+				Name:          types.StringValue(blockStorage.Name),
+				RoleType:      types.StringValue(string(blockStorage.RoleType)),
+				SizeGb:        types.Int32Value(blockStorage.SizeGb),
+				VolumeType:    types.StringValue(string(blockStorage.VolumeType)),
+				MaxIops:       types.Int32PointerValue(blockStorage.MaxIops.Get()),
+				MaxThroughput: types.Int32PointerValue(blockStorage.MaxThroughput.Get()),
 			})
 		}
 
@@ -447,6 +474,8 @@ func (d *epasClusterDataSource) Read(ctx context.Context, req datasource.ReadReq
 				RoleType:         types.StringValue(string(instance.RoleType)),
 				ServiceIpAddress: types.StringPointerValue(instance.ServiceIpAddress.Get()),
 				PublicIpId:       types.StringPointerValue(instance.PublicIpId.Get()),
+				LocalIpAddress:   types.StringPointerValue(instance.LocalIpAddress.Get()),
+				ZoneName:         types.StringPointerValue(instance.Zone.Get()),
 			})
 		}
 
@@ -489,6 +518,7 @@ func (d *epasClusterDataSource) Read(ctx context.Context, req datasource.ReadReq
 		AccountId:                 types.StringValue(data.AccountId),
 		AllowableIpAddresses:      allowableIpAddresses,
 		DbaasEngine:               types.StringValue(data.DbaasEngine),
+		DbaasEngineVersionName:    types.StringValue(data.DbaasEngineVersionName),
 		NatEnabled:                types.BoolPointerValue(data.NatEnabled),
 		HaEnabled:                 types.BoolPointerValue(data.HaEnabled),
 		Id:                        types.StringValue(data.Id),
@@ -496,9 +526,11 @@ func (d *epasClusterDataSource) Read(ctx context.Context, req datasource.ReadReq
 		InstanceCount:             types.Int32PointerValue(data.InstanceCount),
 		InstanceGroups:            InstanceGroups,
 		IsKernelPatchable:         types.BoolValue(data.IsKernelPatchable),
+		LocalSubnetId:             database.LocalSubnetIdState(data.LocalSubnetId, types.StringNull()),
 		MaintenanceOption:         MaintenanceOption,
 		Name:                      types.StringValue(data.Name),
 		OriginClusterId:           types.StringPointerValue(data.OriginClusterId.Get()),
+		ProductImageType:          types.StringValue(data.ProductImageType),
 		ProductType:               types.StringValue(string(data.ProductType)),
 		Replicas:                  replicas,
 		RoleType:                  types.StringPointerValue((*string)(data.RoleType.Get())),

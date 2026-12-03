@@ -2,12 +2,12 @@
 page_title: "samsungcloudplatformv2_ske_cluster_deletion_protection Resource - samsungcloudplatformv2"
 subcategory: Kubernetes Engine
 description: |-
-  Manages deletion protection for an SKE cluster. When enabled, the cluster cannot be deleted until protection is disabled.
+  Manages deletion protection for an SKE cluster. (Deprecated) Use the deletion_protection_enabled argument of the samsungcloudplatformv2_ske_cluster resource instead. This resource will be removed in a future release.
 ---
 
 # samsungcloudplatformv2_ske_cluster_deletion_protection (Resource)
 
-Manages deletion protection for an SKE cluster. When enabled, the cluster cannot be deleted until protection is disabled.
+Manages deletion protection for an SKE cluster. **(Deprecated)** Use the `deletion_protection_enabled` argument of the `samsungcloudplatformv2_ske_cluster` resource instead. This resource will be removed in a future release.
 
 
 

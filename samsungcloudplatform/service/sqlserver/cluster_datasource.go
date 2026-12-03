@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/sqlserver"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/sqlserver"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -263,6 +263,16 @@ func (d *sqlserverClusterDataSource) Schema(_ context.Context, _ datasource.Sche
 												MarkdownDescription: "Volume type\n  - example: SSD",
 												Computed:            true,
 											},
+											common.ToSnakeCase("MaxIops"): schema.Int32Attribute{
+												Description:         "Max iops\n  - example: 5000",
+												MarkdownDescription: "Max iops\n  - example: 5000",
+												Computed:            true,
+											},
+											common.ToSnakeCase("MaxThroughput"): schema.Int32Attribute{
+												Description:         "Max Throughput\n  - example: 250",
+												MarkdownDescription: "Max Throughput\n  - example: 250",
+												Computed:            true,
+											},
 										},
 									},
 								},
@@ -271,6 +281,11 @@ func (d *sqlserverClusterDataSource) Schema(_ context.Context, _ datasource.Sche
 									Computed:    true,
 									NestedObject: schema.NestedAttributeObject{
 										Attributes: map[string]schema.Attribute{
+											common.ToSnakeCase("LocalIpAddress"): schema.StringAttribute{
+												Description:         "Local IP Address\n  - example: 192.168.10.10",
+												MarkdownDescription: "Local IP Address\n  - example: 192.168.10.10",
+												Computed:            true,
+											},
 											common.ToSnakeCase("Name"): schema.StringAttribute{
 												Description:         "Instance name\n  - example: test001",
 												MarkdownDescription: "Instance name\n  - example: test001",
@@ -291,11 +306,21 @@ func (d *sqlserverClusterDataSource) Schema(_ context.Context, _ datasource.Sche
 												MarkdownDescription: "Public IP ID\n  - example: 90a68b14850741598ecacd0eb190873e",
 												Computed:            true,
 											},
+											common.ToSnakeCase("ZoneName"): schema.StringAttribute{
+												Description:         "Zone\n  - example: kr-west-1a",
+												MarkdownDescription: "Zone\n  - example: kr-west-1a",
+												Computed:            true,
+											},
 										},
 									},
 								},
 							},
 						},
+					},
+					common.ToSnakeCase("LocalSubnetId"): schema.StringAttribute{
+						Description:         "Local Subnet ID\n  - example: 192.168.10.25",
+						MarkdownDescription: "Local Subnet ID\n  - example: 192.168.10.25",
+						Optional:            true,
 					},
 					common.ToSnakeCase("MaintenanceOption"): schema.SingleNestedAttribute{
 						Description: "MaintenanceOption",
@@ -514,22 +539,34 @@ func (d *sqlserverClusterDataSource) Read(ctx context.Context, req datasource.Re
 	for _, instanceGroup := range data.InstanceGroups {
 		var BlockStorage []database.BlockStorageGroup
 		for _, blockStorage := range instanceGroup.BlockStorageGroups {
+			var maxIops int32
+			if v := blockStorage.MaxIops.Get(); v != nil {
+				maxIops = *v
+			}
+			var maxThroughput int32
+			if v := blockStorage.MaxThroughput.Get(); v != nil {
+				maxThroughput = *v
+			}
 			BlockStorage = append(BlockStorage, database.BlockStorageGroup{
-				Id:         types.StringValue(blockStorage.Id),
-				Name:       types.StringValue(blockStorage.Name),
-				RoleType:   types.StringValue(string(blockStorage.RoleType)),
-				SizeGb:     types.Int32Value(blockStorage.SizeGb),
-				VolumeType: types.StringValue(string(blockStorage.VolumeType)),
+				Id:            types.StringValue(blockStorage.Id),
+				Name:          types.StringValue(blockStorage.Name),
+				RoleType:      types.StringValue(string(blockStorage.RoleType)),
+				SizeGb:        types.Int32Value(blockStorage.SizeGb),
+				VolumeType:    types.StringValue(string(blockStorage.VolumeType)),
+				MaxIops:       types.Int32Value(maxIops),
+				MaxThroughput: types.Int32Value(maxThroughput),
 			})
 		}
 
 		var Instance []database.Instance
 		for _, instance := range instanceGroup.Instances {
 			Instance = append(Instance, database.Instance{
+				LocalIpAddress:   types.StringPointerValue(instance.LocalIpAddress.Get()),
 				Name:             types.StringValue(instance.Name),
 				RoleType:         types.StringValue(string(instance.RoleType)),
 				ServiceIpAddress: types.StringPointerValue(instance.ServiceIpAddress.Get()),
 				PublicIpId:       types.StringPointerValue(instance.PublicIpId.Get()),
+				ZoneName:         types.StringPointerValue(instance.Zone.Get()),
 			})
 		}
 
@@ -571,6 +608,7 @@ func (d *sqlserverClusterDataSource) Read(ctx context.Context, req datasource.Re
 		InitConfigOption:          initConfigOption,
 		InstanceCount:             types.Int32PointerValue(data.InstanceCount),
 		InstanceGroups:            InstanceGroups,
+		LocalSubnetId:             types.StringPointerValue(data.LocalSubnetId),
 		MaintenanceOption:         maintenanceOption,
 		Name:                      types.StringValue(data.Name),
 		OriginClusterId:           types.StringValue(originClusterId),

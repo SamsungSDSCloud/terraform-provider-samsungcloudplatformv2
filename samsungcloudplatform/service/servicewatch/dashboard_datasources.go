@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/servicewatch"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/servicewatch"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -69,8 +69,18 @@ func (d *serviceWatchDashboardDataSources) Schema(_ context.Context, _ datasourc
 					" - example : scp-compute\n",
 				Optional: true,
 			},
+			common.ToSnakeCase("NamespaceCode"): schema.StringAttribute{
+				Description: "Namespace code used to filter dashboards.",
+				Optional:    true,
+			},
+			common.ToSnakeCase("SourceAccountId"): schema.StringAttribute{
+				Description: "Source account ID to query as a monitoring account (Cross Account). If omitted, the current account is queried.\n" +
+					" - minLength: 1\n" +
+					" - maxLength: 64\n",
+				Optional: true,
+			},
 			common.ToSnakeCase("Dashboards"): schema.ListNestedAttribute{
-				Description: "List of dashboards.\n" +
+				Description: "List of dashboards. Empty when no dashboards match.\n" +
 					" - example : [{\"id\": \"b48e730a70e74f6aa3d2555000b5c22b\", \"name\": \"Production-Web-Servers\"}]\n",
 				Computed: true,
 				NestedObject: schema.NestedAttributeObject{
@@ -96,6 +106,14 @@ func (d *serviceWatchDashboardDataSources) Schema(_ context.Context, _ datasourc
 							Description: "Whether it is a favorite dashboard.\n" +
 								" - example : true\n",
 							Computed: true,
+						},
+						common.ToSnakeCase("HasSourceMetrics"): schema.BoolAttribute{
+							Description: "Whether the dashboard contains cross-account metrics.",
+							Computed:    true,
+						},
+						common.ToSnakeCase("ServiceCode"): schema.StringAttribute{
+							Description: "Associated service code.",
+							Computed:    true,
 						},
 						common.ToSnakeCase("CreatedAt"): schema.StringAttribute{
 							Description: "The timestamp when the resource was created, in ISO 8601 format.\n" +
@@ -162,16 +180,18 @@ func (d *serviceWatchDashboardDataSources) Read(ctx context.Context, req datasou
 		state.Dashboards = types.ListValueMust(types.ObjectType{AttrTypes: servicewatch.Dashboard{}.AttributeTypes()}, []attr.Value{})
 
 	} else {
-		var dashboardList []servicewatch.Dashboard
+		dashboardList := make([]servicewatch.Dashboard, 0, len(data.Dashboards))
 		for _, dashboard := range data.Dashboards {
 			dashboardState := servicewatch.Dashboard{
-				Id:              types.StringValue(dashboard.GetId()),
-				Name:            types.StringValue(dashboard.GetName()),
-				Type:            types.StringValue(dashboard.GetType()),
-				FavoriteEnabled: types.BoolValue(dashboard.GetFavoriteEnabled()),
-				NamespaceCode:   nullableStringTypes(dashboard.GetNamespaceCodeOk()),
-				CreatedAt:       types.StringValue(dashboard.GetCreatedAt().Format(TimeFormatDisplay)),
-				ModifiedAt:      types.StringValue(dashboard.GetModifiedAt().Format(TimeFormatDisplay)),
+				Id:               types.StringValue(dashboard.GetId()),
+				Name:             types.StringValue(dashboard.GetName()),
+				Type:             types.StringValue(dashboard.GetType()),
+				FavoriteEnabled:  types.BoolValue(dashboard.GetFavoriteEnabled()),
+				HasSourceMetrics: types.BoolPointerValue(dashboard.HasSourceMetrics),
+				ServiceCode:      nullableStringTypes(dashboard.GetServiceCodeOk()),
+				NamespaceCode:    nullableStringTypes(dashboard.GetNamespaceCodeOk()),
+				CreatedAt:        types.StringValue(dashboard.GetCreatedAt().Format(TimeFormatDisplay)),
+				ModifiedAt:       types.StringValue(dashboard.GetModifiedAt().Format(TimeFormatDisplay)),
 			}
 			dashboardList = append(dashboardList, dashboardState)
 		}

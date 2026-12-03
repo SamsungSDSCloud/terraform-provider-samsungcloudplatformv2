@@ -169,6 +169,7 @@ variable "missing_data_option" {
 - `tags` (Map of String) A map of key-value pairs representing tags for the resource.
   - Keys must be a maximum of 128 characters.
   - Values must be a maximum of 256 characters.
+  - Tags cannot be changed after the alert is created.
 - `threshold` (Number) Threshold for the Alert condition (except for RANGE operator).
  - example : 80.0
 - `upper_bound` (Number) Upper bound for the Alert range operator.

@@ -135,6 +135,10 @@ Read-Only:
 
 - `id` (String) Block storage group ID
   - example: YOUR RESOURCE'S ID
+- `max_iops` (Number) Max IOPS (only for SSD_Provisioned volume type)
+  - example: 5000
+- `max_throughput` (Number) Max throughput in MB/s (only for SSD_Provisioned volume type)
+  - example: 250
 - `name` (String) Block storage group name
   - example: cluster-Disk-00
 - `role_type` (String) Block storage role type
@@ -150,6 +154,7 @@ Read-Only:
 
 Read-Only:
 
+- `local_ip_address` (String) Local IP address. Not applicable to Search Engine; always null.
 - `name` (String) Instance name
   - example: test001
 - `public_ip_id` (String) Public IP ID
@@ -158,6 +163,8 @@ Read-Only:
   - example: MASTER_DATA
 - `service_ip_address` (String) User subnet IP address
   - example: 192.168.4.22
+- `zone_name` (String) Zone name where the instance is deployed
+  - example: kr-west1-a
 
 
 

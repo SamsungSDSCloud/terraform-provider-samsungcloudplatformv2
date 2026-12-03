@@ -3,9 +3,9 @@ package postgresql
 import (
 	"context"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	postgresql "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/postgresql/1.3"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	postgresql "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/postgresql/1.4"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -116,33 +116,37 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 	}
 
 	// InstanceGroups
-	var convertedInstanceGroups []postgresql.RdbInstanceGroupRequest
+	var convertedInstanceGroups []postgresql.RdbInstanceGroupRequestV1Dot4
 	var igVals []database.InstanceGroup
 	request.InstanceGroups.ElementsAs(ctx, &igVals, false)
 	for _, instanceGroup := range igVals {
-		var convertedBlockStorage []postgresql.RdbBlockStorageGroupRequest
+		var convertedBlockStorage []postgresql.RdbBlockStorageGroupRequestWithQos
 		var bsVals []database.BlockStorageGroup
 		instanceGroup.BlockStorageGroups.ElementsAs(ctx, &bsVals, false)
 		for _, blockStorage := range bsVals {
-			convertedBlockStorage = append(convertedBlockStorage, postgresql.RdbBlockStorageGroupRequest{
-				RoleType:   postgresql.BlockStorageGroupRoleType(blockStorage.RoleType.ValueString()),
-				SizeGb:     blockStorage.SizeGb.ValueInt32(),
-				VolumeType: postgresql.VolumeType(blockStorage.VolumeType.ValueString()).Ptr(),
+			convertedBlockStorage = append(convertedBlockStorage, postgresql.RdbBlockStorageGroupRequestWithQos{
+				MaxIops:       *postgresql.NewNullableInt32(blockStorage.MaxIops.ValueInt32Pointer()),
+				MaxThroughput: *postgresql.NewNullableInt32(blockStorage.MaxThroughput.ValueInt32Pointer()),
+				RoleType:      postgresql.BlockStorageGroupRoleType(blockStorage.RoleType.ValueString()),
+				SizeGb:        blockStorage.SizeGb.ValueInt32(),
+				VolumeType:    postgresql.VolumeType(blockStorage.VolumeType.ValueString()).Ptr(),
 			})
 		}
 
-		var convertedInstance []postgresql.RdbInstanceRequest
+		var convertedInstance []postgresql.RdbInstanceRequestV1Dot4
 		var instVals []database.Instance
 		instanceGroup.Instances.ElementsAs(ctx, &instVals, false)
 		for _, instance := range instVals {
-			convertedInstance = append(convertedInstance, postgresql.RdbInstanceRequest{
+			convertedInstance = append(convertedInstance, postgresql.RdbInstanceRequestV1Dot4{
 				RoleType:         postgresql.RdbInstanceRoleType(instance.RoleType.ValueString()),
 				ServiceIpAddress: *postgresql.NewNullableString(instance.ServiceIpAddress.ValueStringPointer()),
 				PublicIpId:       *postgresql.NewNullableString(instance.PublicIpId.ValueStringPointer()),
+				ZoneName:         *postgresql.NewNullableString(instance.ZoneName.ValueStringPointer()),
+				LocalIpAddress:   *postgresql.NewNullableString(instance.LocalIpAddress.ValueStringPointer()),
 			})
 		}
 
-		convertedInstanceGroups = append(convertedInstanceGroups, postgresql.RdbInstanceGroupRequest{
+		convertedInstanceGroups = append(convertedInstanceGroups, postgresql.RdbInstanceGroupRequestV1Dot4{
 			BlockStorageGroups: convertedBlockStorage,
 			Instances:          convertedInstance,
 			RoleType:           postgresql.RdbInstanceGroupRoleType(instanceGroup.RoleType.ValueString()),
@@ -175,7 +179,7 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 		TagsObject = append(TagsObject, tagObject)
 	}
 
-	req = req.PostgresqlClusterCreateRequestV1Dot2(postgresql.PostgresqlClusterCreateRequestV1Dot2{
+	req = req.PostgresqlClusterCreateRequestV1Dot4(postgresql.PostgresqlClusterCreateRequestV1Dot4{
 		AllowableIpAddresses:      allowableIpAddresses,
 		DbaasEngineVersionId:      request.DbaasEngineVersionId.ValueString(),
 		NatEnabled:                request.NatEnabled.ValueBoolPointer(),
@@ -186,6 +190,7 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 		Name:                      request.Name.ValueString(),
 		OriginClusterId:           *postgresql.NewNullableString(request.OriginClusterId.ValueStringPointer()),
 		SubnetId:                  request.SubnetId.ValueString(),
+		LocalSubnetId:             *postgresql.NewNullableString(request.LocalSubnetId.ValueStringPointer()),
 		Timezone:                  request.Timezone.ValueString(),
 		MaintenanceOption:         *postgresql.NewNullableMaintenanceOption(convertedMaintenanceOption),
 		Tags:                      TagsObject,
@@ -207,7 +212,7 @@ func (client *Client) CheckMaintenanceOption(maintenanceOption *MaintenanceOptio
 	return !maintenanceOption.UseMaintenanceOption.ValueBool() || (maintenanceOption.StartingDayOfWeek.IsNull() && maintenanceOption.StartingTime.IsNull() && maintenanceOption.PeriodHour.IsNull())
 }
 
-func (client *Client) GetCluster(ctx context.Context, clusterId string) (*postgresql.PostgresqlClusterDetailResponseV1Dot2, int, error) {
+func (client *Client) GetCluster(ctx context.Context, clusterId string) (*postgresql.PostgresqlClusterDetailResponseV1Dot4, int, error) {
 	req := client.sdkClient.PostgresqlV1PostgresqlClustersApiAPI.PostgresqlShowCluster(ctx, clusterId)
 	resp, httpResponse, err := req.Execute()
 	if httpResponse == nil {
@@ -279,27 +284,33 @@ func (client *Client) SetServerType(ctx context.Context, instanceGroupId string,
 	return err
 }
 
-func (client *Client) SetBlockStorageSize(ctx context.Context, blockStorageGroupId string, sizeGb int32) error {
+func (client *Client) SetBlockStorageSize(ctx context.Context, blockStorageGroupId string, sizeGb int32, maxIops *int32, maxThroughput *int32) error {
 	req := client.sdkClient.PostgresqlV1PostgresqlInstancesApiAPI.PostgresqlSetBlockStorageSize(ctx, blockStorageGroupId)
-	reqState := &postgresql.ResizeBlockStorageGroupRequest{SizeGb: sizeGb}
-	req = req.ResizeBlockStorageGroupRequest(*reqState)
-	_, _, err := req.Execute()
-	return err
-}
-
-func (client *Client) AddBlockStorages(ctx context.Context, instanceGroupId string, roleType string, sizeGb int32, volumeType string) error {
-	req := client.sdkClient.PostgresqlV1PostgresqlInstancesApiAPI.PostgresqlAddBlockStorages(ctx, instanceGroupId)
-	reqState := &postgresql.AddBlockStoragesRequest{
-		RoleType:   postgresql.ExtraBlockStorageGroupRoleType(roleType),
-		SizeGb:     sizeGb,
-		VolumeType: postgresql.VolumeType(volumeType).Ptr(),
+	reqState := &postgresql.PostgresqlResizeBlockStorageGroupRequestV1Dot4{
+		SizeGb:        sizeGb,
+		MaxIops:       *postgresql.NewNullableInt32(maxIops),
+		MaxThroughput: *postgresql.NewNullableInt32(maxThroughput),
 	}
-	req = req.AddBlockStoragesRequest(*reqState)
+	req = req.PostgresqlResizeBlockStorageGroupRequestV1Dot4(*reqState)
 	_, _, err := req.Execute()
 	return err
 }
 
-func MapInstanceGroupResponses(sdkResp []postgresql.InstanceGroupResponse) []database.InstanceGroupResponse {
+func (client *Client) AddBlockStorages(ctx context.Context, instanceGroupId string, roleType string, sizeGb int32, volumeType string, maxIops *int32, maxThroughput *int32) error {
+	req := client.sdkClient.PostgresqlV1PostgresqlInstancesApiAPI.PostgresqlAddBlockStorages(ctx, instanceGroupId)
+	reqState := &postgresql.PostgresqlAddBlockStoragesRequestV1Dot4{
+		RoleType:      postgresql.ExtraBlockStorageGroupRoleType(roleType),
+		SizeGb:        sizeGb,
+		VolumeType:    postgresql.VolumeType(volumeType).Ptr(),
+		MaxIops:       *postgresql.NewNullableInt32(maxIops),
+		MaxThroughput: *postgresql.NewNullableInt32(maxThroughput),
+	}
+	req = req.PostgresqlAddBlockStoragesRequestV1Dot4(*reqState)
+	_, _, err := req.Execute()
+	return err
+}
+
+func MapInstanceGroupResponses(sdkResp []postgresql.InstanceGroupResponseWithLocalIp) []database.InstanceGroupResponse {
 	if sdkResp == nil {
 		return nil
 	}
@@ -309,22 +320,30 @@ func MapInstanceGroupResponses(sdkResp []postgresql.InstanceGroupResponse) []dat
 		bsGroups := make([]database.BlockStorageGroupResponse, len(ig.BlockStorageGroups))
 		for j, bs := range ig.BlockStorageGroups {
 			bsGroups[j] = database.BlockStorageGroupResponse{
-				Id:         bs.Id,
-				Name:       bs.Name,
-				RoleType:   string(bs.RoleType),
-				SizeGb:     bs.SizeGb,
-				VolumeType: string(bs.VolumeType),
+				Id:            bs.Id,
+				Name:          bs.Name,
+				RoleType:      string(bs.RoleType),
+				SizeGb:        bs.SizeGb,
+				VolumeType:    string(bs.VolumeType),
+				MaxIops:       bs.GetMaxIops(),
+				MaxThroughput: bs.GetMaxThroughput(),
 			}
 		}
 
 		instances := make([]database.InstanceResponse, len(ig.Instances))
 		for j, it := range ig.Instances {
-			var pubIP, serviceIP string
+			var pubIP, serviceIP, zone, localIP string
 			if it.ServiceIpAddress.Get() != nil {
 				serviceIP = *it.ServiceIpAddress.Get()
 			}
 			if it.PublicIpId.Get() != nil {
 				pubIP = *it.PublicIpId.Get()
+			}
+			if it.Zone.Get() != nil {
+				zone = *it.Zone.Get()
+			}
+			if it.LocalIpAddress.Get() != nil {
+				localIP = *it.LocalIpAddress.Get()
 			}
 
 			instances[j] = database.InstanceResponse{
@@ -332,6 +351,8 @@ func MapInstanceGroupResponses(sdkResp []postgresql.InstanceGroupResponse) []dat
 				PublicIpId:       pubIP,
 				RoleType:         string(it.RoleType),
 				ServiceIpAddress: serviceIP,
+				ZoneName:         zone,
+				LocalIpAddress:   localIP,
 			}
 		}
 
@@ -345,4 +366,28 @@ func MapInstanceGroupResponses(sdkResp []postgresql.InstanceGroupResponse) []dat
 	}
 
 	return result
+}
+
+// SetMaintenance sets or updates the weekly maintenance window. startHour and
+// startMinute are the HH and mm of the HHMM start time.
+func (client *Client) SetMaintenance(ctx context.Context, clusterId string, startDayOfWeek string, startHour string, startMinute string, termHour string) error {
+	day, err := postgresql.NewDayOfWeekFromValue(startDayOfWeek)
+	if err != nil {
+		return err
+	}
+	req := client.sdkClient.PostgresqlV1PostgresqlMaintenanceApiAPI.PostgresqlSetMaintenance(ctx, clusterId)
+	req = req.MaintenanceRequest(postgresql.MaintenanceRequest{
+		StartDayOfWeek: *day,
+		StartTime:      startHour,
+		StartMinute:    startMinute,
+		TermHour:       termHour,
+	})
+	_, _, err = req.Execute()
+	return err
+}
+
+// UnsetMaintenance removes the weekly maintenance window.
+func (client *Client) UnsetMaintenance(ctx context.Context, clusterId string) error {
+	_, _, err := client.sdkClient.PostgresqlV1PostgresqlMaintenanceApiAPI.PostgresqlUnsetMaintenance(ctx, clusterId).Execute()
+	return err
 }

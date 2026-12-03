@@ -4,6 +4,7 @@ provider "samsungcloudplatformv2" {
 resource "samsungcloudplatformv2_mariadb_cluster" "cluster" {
   dbaas_engine_version_id   = var.dbaas_engine_version_id
   allowable_ip_addresses    = var.allowable_ip_addresses
+  local_subnet_id           = var.local_subnet_id
   ha_enabled                = var.ha_enabled
   init_config_option        = var.init_config_option
   instance_groups           = var.instance_groups

@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/organization"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	sdkorganization "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/organization/1.3"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/organization"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	sdkorganization "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/organization/1.3"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -191,11 +191,12 @@ func (r *policyBindingResource) Create(ctx context.Context, req resource.CreateR
 
 	if len(result.FailedIds) > 0 {
 		for _, f := range result.FailedIds {
-			resp.Diagnostics.AddWarning(
-				"Policy Binding partially failed",
+			resp.Diagnostics.AddError(
+				"Policy Binding creation failed",
 				fmt.Sprintf("id=%s error=%s cause=%s", f.FailedId, f.ErrorCode, f.FailedCaused),
 			)
 		}
+		return
 	}
 
 	plan.SuccessIds = successIds
@@ -217,30 +218,15 @@ func (r *policyBindingResource) Read(ctx context.Context, req resource.ReadReque
 	policyIds := stringSetToSlice(state.PolicyIds)
 	targetIds := stringSetToSlice(state.TargetIds)
 
+	// size=0/page=0 is intentional: the API returns all bound policies only when these are omitted.
 	for _, targetId := range targetIds {
-		const pageSize = 100
-		allBound := false
-
-		for page := 0; page < 100; page++ {
-			data, err := r.client.GetPoliciesForTarget(ctx, targetId, orgId, "", "", int32(page), pageSize, "")
-			if err != nil {
-				detail := client.GetDetailFromError(err)
-				resp.Diagnostics.AddError("Error reading Policy Binding", err.Error()+"\nReason: "+detail)
-				return
-			}
-			if data == nil || len(data.Policies) == 0 {
-				break
-			}
-			if allPoliciesBound(data.Policies, policyIds) {
-				allBound = true
-				break
-			}
-			if len(data.Policies) < pageSize {
-				break
-			}
+		data, err := r.client.GetPoliciesForTarget(ctx, targetId, orgId, "", "", 0, 0, "")
+		if err != nil {
+			detail := client.GetDetailFromError(err)
+			resp.Diagnostics.AddError("Error reading Policy Binding", err.Error()+"\nReason: "+detail)
+			return
 		}
-
-		if !allBound {
+		if data == nil || !allPoliciesBound(data.Policies, policyIds) {
 			resp.State.RemoveResource(ctx)
 			return
 		}

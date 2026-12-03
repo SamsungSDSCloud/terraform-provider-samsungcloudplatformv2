@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/servicewatch"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	servicewatch2 "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/servicewatch/1.5"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/servicewatch"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	servicewatch2 "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/servicewatch/1.6"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -49,30 +49,36 @@ func (d *serviceWatchDashboardDataSource) Schema(_ context.Context, _ datasource
 					" - example : b48e730a70e74f6aa3d2555000b5c22b\n",
 				Optional: true,
 			},
+			common.ToSnakeCase("SourceAccountId"): schema.StringAttribute{
+				Description: "Source account ID to query as a monitoring account (Cross Account). If omitted, the current account is queried.\n" +
+					" - minLength: 1\n" +
+					" - maxLength: 64\n",
+				Optional: true,
+			},
 			common.ToSnakeCase("Name"): schema.StringAttribute{
 				Description: "Dashboard name.\n" +
 					" - example : Production-Web-Servers\n",
-				Optional: true,
+				Computed: true,
 			},
 			common.ToSnakeCase("Type"): schema.StringAttribute{
 				Description: "Dashboard type.\n" +
 					" - example : Custom\n",
-				Optional: true,
+				Computed: true,
 			},
 			common.ToSnakeCase("FavoriteEnabled"): schema.BoolAttribute{
 				Description: "Whether it is a favorite dashboard.\n" +
 					" - example : true\n",
-				Optional: true,
+				Computed: true,
 			},
 			common.ToSnakeCase("Srn"): schema.StringAttribute{
 				Description: "Service resource name.\n" +
 					" - example : srn:dev2::account-id:region::scp-servicewatch:dashboard/b48e730a70e74f6aa3d2555000b5c22b\n",
-				Optional: true,
+				Computed: true,
 			},
 			common.ToSnakeCase("ShareType"): schema.StringAttribute{
 				Description: "Sharing type.\n" +
 					" - example : Private\n",
-				Optional: true,
+				Computed: true,
 			},
 			common.ToSnakeCase("NamespaceCode"): schema.StringAttribute{
 				Description: "Namespace code of the dashboard.\n" +
@@ -167,6 +173,14 @@ func (d *serviceWatchDashboardDataSource) Schema(_ context.Context, _ datasource
 									Computed: true,
 									NestedObject: schema.NestedAttributeObject{
 										Attributes: map[string]schema.Attribute{
+											common.ToSnakeCase("AccountName"): schema.StringAttribute{
+												Description: "Source account name; null for current-account metrics or when the name is unavailable.",
+												Computed:    true,
+											},
+											common.ToSnakeCase("Available"): schema.BoolAttribute{
+												Description: "False when a cross-account metric is unavailable; may be null when available or not applicable.",
+												Computed:    true,
+											},
 											common.ToSnakeCase("Name"): schema.StringAttribute{
 												Description: "Metric name.\n" +
 													" - example : cpu_utilization\n",
@@ -190,7 +204,7 @@ func (d *serviceWatchDashboardDataSource) Schema(_ context.Context, _ datasource
 											common.ToSnakeCase("Dimensions"): schema.ListNestedAttribute{
 												Description: "List of dimensions.\n" +
 													" - example : [{\"key\": \"instance_id\", \"value\": \"i-1234567890abcdef0\"}]\n",
-												Optional: true,
+												Computed: true,
 												NestedObject: schema.NestedAttributeObject{
 													Attributes: map[string]schema.Attribute{
 														common.ToSnakeCase("Key"): schema.StringAttribute{
@@ -215,6 +229,10 @@ func (d *serviceWatchDashboardDataSource) Schema(_ context.Context, _ datasource
 												Description: "Statistical function.\n" +
 													" - example : AVG\n",
 												Computed: true,
+											},
+											common.ToSnakeCase("SourceAccountId"): schema.StringAttribute{
+												Description: "Source account ID for a cross-account metric.",
+												Computed:    true,
 											},
 										},
 									},
@@ -260,7 +278,7 @@ func (d *serviceWatchDashboardDataSource) Read(ctx context.Context, req datasour
 		return
 	}
 
-	dashboard, err := d.client.GetDashboard(ctx, state.Id.ValueString())
+	dashboard, err := d.client.GetDashboard(ctx, state.Id.ValueString(), state.SourceAccountId.ValueString())
 	if err != nil {
 		detail := client.GetDetailFromError(err)
 		resp.Diagnostics.AddError(
@@ -307,12 +325,12 @@ func (d *serviceWatchDashboardDataSource) Read(ctx context.Context, req datasour
 	}
 }
 
-func convertWidget(ctx context.Context, widgetResponses []servicewatch2.WidgetDetailDtoV1Dot1) (types.List, diag.Diagnostics) {
+func convertWidget(ctx context.Context, widgetResponses []servicewatch2.WidgetDetailDtoV1Dot6) (types.List, diag.Diagnostics) {
 	if widgetResponses == nil {
 		return types.ListNull(types.ObjectType{AttrTypes: servicewatch.Widget{}.AttributeTypes()}), nil
 	}
 
-	var items []servicewatch.Widget
+	items := make([]servicewatch.Widget, 0, len(widgetResponses))
 	for _, v := range widgetResponses {
 		properties, diags := convertProperties(ctx, &v.Properties)
 		if diags.HasError() {
@@ -330,7 +348,7 @@ func convertWidget(ctx context.Context, widgetResponses []servicewatch2.WidgetDe
 	return types.ListValueFrom(ctx, types.ObjectType{AttrTypes: servicewatch.Widget{}.AttributeTypes()}, items)
 }
 
-func convertProperties(ctx context.Context, property *servicewatch2.PropertiesDtoV1Dot1) (types.Object, diag.Diagnostics) {
+func convertProperties(ctx context.Context, property *servicewatch2.PropertiesDtoV1Dot6) (types.Object, diag.Diagnostics) {
 	if property == nil {
 		return types.ObjectNull(servicewatch.Properties{}.AttributeTypes()), nil
 	}
@@ -349,25 +367,28 @@ func convertProperties(ctx context.Context, property *servicewatch2.PropertiesDt
 	return types.ObjectValueFrom(ctx, servicewatch.Properties{}.AttributeTypes(), properties)
 }
 
-func convertMetrics(ctx context.Context, metricResponses []servicewatch2.MetricDtoV1Dot1) (types.List, diag.Diagnostics) {
+func convertMetrics(ctx context.Context, metricResponses []servicewatch2.MetricDtoV1Dot6) (types.List, diag.Diagnostics) {
 	if metricResponses == nil {
 		return types.ListNull(types.ObjectType{AttrTypes: servicewatch.Metric{}.AttributeTypes()}), nil
 	}
 
-	var items []servicewatch.Metric
+	items := make([]servicewatch.Metric, 0, len(metricResponses))
 	for _, v := range metricResponses {
 		dimensionList, diags := convertDimensions(ctx, v.Dimensions)
 		if diags.HasError() {
 			return types.ListNull(types.ObjectType{AttrTypes: servicewatch.Metric{}.AttributeTypes()}), diags
 		}
 		items = append(items, servicewatch.Metric{
-			Name:          types.StringValue(v.GetName()),
-			NamespaceName: types.StringValue(v.GetNamespaceName()),
-			DisplayName:   types.StringValue(v.GetDisplayName()),
-			Color:         types.StringValue(v.GetColor()),
-			Dimensions:    dimensionList,
-			Period:        types.Int32Value(v.GetPeriod()),
-			StatisticType: types.StringValue(v.GetStatisticType()),
+			AccountName:     types.StringPointerValue(v.AccountName.Get()),
+			Available:       types.BoolPointerValue(v.Available.Get()),
+			Name:            types.StringValue(v.GetName()),
+			NamespaceName:   types.StringValue(v.GetNamespaceName()),
+			DisplayName:     types.StringValue(v.GetDisplayName()),
+			Color:           types.StringValue(v.GetColor()),
+			Dimensions:      dimensionList,
+			Period:          types.Int32Value(v.GetPeriod()),
+			StatisticType:   types.StringValue(v.GetStatisticType()),
+			SourceAccountId: nullableStringTypes(v.GetSourceAccountIdOk()),
 		})
 	}
 	return types.ListValueFrom(ctx, types.ObjectType{AttrTypes: servicewatch.Metric{}.AttributeTypes()}, items)
@@ -378,7 +399,7 @@ func convertDimensions(ctx context.Context, dimensionResponse []servicewatch2.Di
 		return types.ListNull(types.ObjectType{AttrTypes: servicewatch.Dimension{}.AttributeTypes()}), nil
 	}
 
-	var items []servicewatch.Dimension
+	items := make([]servicewatch.Dimension, 0, len(dimensionResponse))
 	for _, v := range dimensionResponse {
 		items = append(items, servicewatch.Dimension{
 			Key:   types.StringValue(v.GetKey()),

@@ -6,15 +6,17 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	vpc "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/vpcv1d3"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	vpc "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/vpcv1d4"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -108,6 +110,28 @@ func (r *vpcVpcResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 				Required: true,
 			},
 			"tags": tag.ResourceSchema(),
+			common.ToSnakeCase("ZoneType"): schema.StringAttribute{
+				Description: "The zone type of the vpc.\n" +
+					"  - enum: [\"PUBLIC\",\"PRIVATE\",\"ACCELERATED\"]\n" +
+					"  - example : PUBLIC",
+				MarkdownDescription: "The zone type of the vpc.\n" +
+					"  - enum: [\"PUBLIC\",\"PRIVATE\",\"ACCELERATED\"]\n" +
+					"  - example : PUBLIC",
+				Validators: []validator.String{
+					stringvalidator.OneOf("PUBLIC", "PRIVATE", "ACCELERATED"),
+				},
+				Required: true,
+			},
+			common.ToSnakeCase("Zones"): schema.ListAttribute{
+				ElementType: types.StringType,
+				Description: "The list of availability zones associated with the vpc.\n" +
+					"  - example: [\"kr-1\",\"kr-2\"]",
+				MarkdownDescription: "The list of availability zones associated with the vpc.\n" +
+					"  - example: [\"kr-1\",\"kr-2\"]",
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
+			},
 			common.ToSnakeCase("Vpc"): schema.SingleNestedAttribute{
 				Description:         "Detail information about Vpc.",
 				MarkdownDescription: "Detail information about Vpc.",
@@ -267,7 +291,7 @@ func (r *vpcVpcResource) Configure(_ context.Context, req resource.ConfigureRequ
 		return
 	}
 
-	r.client = inst.Client.VpcV1Dot3
+	r.client = inst.Client.VpcV1Dot4
 	r.clients = inst.Client
 }
 
@@ -310,6 +334,8 @@ func (r *vpcVpcResource) Create(ctx context.Context, req resource.CreateRequest,
 
 	plan.Vpc = vpcObjectValue
 	plan.Description = vpcModel.Description
+	plan.ZoneType = vpcModel.ZoneType
+	plan.Zones = vpcModel.Zones
 
 	// Set state to fully populated data
 	diags = resp.State.Set(ctx, plan)
@@ -357,6 +383,8 @@ func (r *vpcVpcResource) Read(ctx context.Context, req resource.ReadRequest, res
 
 	state.Vpc = vpcObjectValue
 	state.Description = vpcModel.Description
+	state.ZoneType = vpcModel.ZoneType
+	state.Zones = vpcModel.Zones
 
 	// Set refreshed state
 	diags = resp.State.Set(ctx, &state)
@@ -407,6 +435,8 @@ func (r *vpcVpcResource) Update(ctx context.Context, req resource.UpdateRequest,
 
 	state.Vpc = vpcObjectValue
 	state.Description = vpcModel.Description
+	state.ZoneType = vpcModel.ZoneType
+	state.Zones = vpcModel.Zones
 
 	diags = resp.State.Set(ctx, state)
 	resp.Diagnostics.Append(diags...)
@@ -462,22 +492,7 @@ func (r *vpcVpcResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 
 	// Create
 	if req.State.Raw.IsNull() {
-		// Enforce cidr on create (API requires it, but schema marks it Optional for import)
-		var planCidr types.String
-
-		diags := req.Plan.GetAttribute(ctx, path.Root("cidr"), &planCidr)
-		resp.Diagnostics.Append(diags...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-
-		if planCidr.IsNull() || planCidr.ValueString() == "" {
-			resp.Diagnostics.AddAttributeError(
-				path.Root("cidr"),
-				"Missing Required Attribute on Creation",
-				"The 'cidr' attribute is mandatory when creating a new VPC",
-			)
-		}
+		r.modifyPlanOnCreate(ctx, req, resp)
 		return
 	}
 
@@ -487,7 +502,65 @@ func (r *vpcVpcResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 		return
 	}
 
-	// Fields that cannot be updated via the API — check each for changes
+	// Fields that cannot be updated via the API
+	if !r.checkImmutableFields(plan, state, resp) {
+		return
+	}
+
+	var stateCidr, configCidr types.String
+	req.State.GetAttribute(ctx, path.Root("cidr"), &stateCidr)
+	req.Config.GetAttribute(ctx, path.Root("cidr"), &configCidr)
+	if !r.carryStateValue(ctx, path.Root("cidr"), stateCidr, configCidr, resp) {
+		return
+	}
+
+	// Read function does not return tags, and tags is only use when creating
+	// So we omit tags when update
+	var stateTags, configTags types.Map
+	req.State.GetAttribute(ctx, path.Root("tags"), &stateTags)
+	req.Config.GetAttribute(ctx, path.Root("tags"), &configTags)
+	if !r.carryStateValue(ctx, path.Root("tags"), stateTags, configTags, resp) {
+		return
+	}
+
+	// zones is optional+computed; when omitted in config, carry the state value
+	// into the plan so it is not unknown after apply
+	var stateZones, configZones types.List
+	req.State.GetAttribute(ctx, path.Root("zones"), &stateZones)
+	req.Config.GetAttribute(ctx, path.Root("zones"), &configZones)
+	if !r.carryStateWhenConfigOmitted(ctx, path.Root("zones"), stateZones, configZones, resp) {
+		return
+	}
+
+	// Reconstruct vpc: merge stable fields from state, leave rest as unknown.
+	// This prevents id, account_id, created_at, created_by from showing as (known after apply).
+	if !state.Vpc.IsNull() && !state.Vpc.IsUnknown() {
+		if !r.reconstructVpcValue(ctx, &plan, state, resp) {
+			return
+		}
+	}
+}
+
+// modifyPlanOnCreate enforces cidr on create (API requires it, but schema marks it Optional for import).
+func (r *vpcVpcResource) modifyPlanOnCreate(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	var planCidr types.String
+	diags := req.Plan.GetAttribute(ctx, path.Root("cidr"), &planCidr)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if planCidr.IsNull() || planCidr.ValueString() == "" {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("cidr"),
+			"Missing Required Attribute on Creation",
+			"The 'cidr' attribute is mandatory when creating a new VPC",
+		)
+	}
+}
+
+// checkImmutableFields reports an error for each field that cannot be updated via the API.
+func (r *vpcVpcResource) checkImmutableFields(plan, state vpc.VpcResource, resp *resource.ModifyPlanResponse) bool {
 	type fieldCheck struct {
 		name    string
 		changed bool
@@ -504,94 +577,82 @@ func (r *vpcVpcResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 			)
 		}
 	}
+	return !resp.Diagnostics.HasError()
+}
+
+// carryStateValue keeps the state value in the plan when it is known;
+// when the state is null/unknown it carries the config value instead.
+func (r *vpcVpcResource) carryStateValue(ctx context.Context, attrPath path.Path, stateVal, configVal attr.Value, resp *resource.ModifyPlanResponse) bool {
+	if stateVal.IsNull() || stateVal.IsUnknown() {
+		if !configVal.IsNull() || !configVal.IsUnknown() {
+			resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, attrPath, configVal)...)
+			if resp.Diagnostics.HasError() {
+				return false
+			}
+		}
+		return true
+	}
+	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, attrPath, stateVal)...)
+	return !resp.Diagnostics.HasError()
+}
+
+// carryStateWhenConfigOmitted carries the state value into the plan when the
+// attribute is omitted in config, so it is not unknown after apply.
+func (r *vpcVpcResource) carryStateWhenConfigOmitted(ctx context.Context, attrPath path.Path, stateVal, configVal attr.Value, resp *resource.ModifyPlanResponse) bool {
+	if configVal.IsNull() || configVal.IsUnknown() {
+		if !stateVal.IsNull() && !stateVal.IsUnknown() {
+			resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, attrPath, stateVal)...)
+			if resp.Diagnostics.HasError() {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// reconstructVpcValue merges stable fields from state into the plan's vpc object,
+// preventing id, account_id, created_at, created_by from showing as (known after apply).
+func (r *vpcVpcResource) reconstructVpcValue(ctx context.Context, plan *vpc.VpcResource, state vpc.VpcResource, resp *resource.ModifyPlanResponse) bool {
+	var stateAg vpc.VpcDSValue
+	resp.Diagnostics.Append(state.Vpc.As(ctx, &stateAg, basetypes.ObjectAsOptions{})...)
 	if resp.Diagnostics.HasError() {
-		return
+		return false
 	}
 
-	var stateCidr, configCidr types.String
-	req.State.GetAttribute(ctx, path.Root("cidr"), &stateCidr)
-	req.Config.GetAttribute(ctx, path.Root("cidr"), &configCidr)
+	// Only mark modified_at/modified_by as unknown when description actually changes
+	descriptionChanged := !plan.Description.Equal(state.Description)
 
-	if stateCidr.IsNull() || stateCidr.IsUnknown() {
-		if !configCidr.IsNull() || !configCidr.IsUnknown() {
-			resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("cidr"), configCidr)...)
-			if resp.Diagnostics.HasError() {
-				return
-			}
-		}
+	mergedAg := vpc.VpcDSValue{
+		AccountId:   stateAg.AccountId,
+		CidrCount:   stateAg.CidrCount,
+		Cidrs:       stateAg.Cidrs,
+		CreatedAt:   stateAg.CreatedAt,
+		CreatedBy:   stateAg.CreatedBy,
+		Description: plan.Description,
+		Id:          stateAg.Id,
+		ModifiedAt:  stateAg.ModifiedAt,
+		ModifiedBy:  stateAg.ModifiedBy,
+		Name:        stateAg.Name,
+		State:       stateAg.State,
+		ZoneType:    stateAg.ZoneType,
+		Zones:       stateAg.Zones,
+	}
+
+	if descriptionChanged {
+		mergedAg.ModifiedAt = types.StringUnknown()
+		mergedAg.ModifiedBy = types.StringUnknown()
 	} else {
-		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("cidr"), stateCidr)...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
+		mergedAg.ModifiedAt = stateAg.ModifiedAt
+		mergedAg.ModifiedBy = stateAg.ModifiedBy
 	}
 
-	// Read fucntion does not return tags, and tags is only use when creating
-	// So we omit tags when update
-	var stateTags, configTags types.Map
-	req.State.GetAttribute(ctx, path.Root("tags"), &stateTags)
-	req.Config.GetAttribute(ctx, path.Root("tags"), &configTags)
-
-	if stateTags.IsNull() || stateTags.IsUnknown() {
-		if !configTags.IsNull() || !configTags.IsUnknown() {
-			resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("tags"), configTags)...)
-			if resp.Diagnostics.HasError() {
-				return
-			}
-		}
-	} else {
-		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("tags"), stateTags)...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
+	mergedObj, diags := types.ObjectValueFrom(ctx, mergedAg.AttributeTypes(), mergedAg)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return false
 	}
 
-	// Reconstruct vpc: merge stable fields from state, leave rest as unknown.
-	// This prevents id, account_id, created_at, created_by from showing as (known after apply).
-	if !state.Vpc.IsNull() && !state.Vpc.IsUnknown() {
-		var stateAg vpc.VpcDSValue
-		resp.Diagnostics.Append(state.Vpc.As(ctx, &stateAg, basetypes.ObjectAsOptions{})...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-
-		// Only mark modified_at/modified_by as unknown when description actually changes
-		descriptionChanged := !plan.Description.Equal(state.Description)
-
-		mergedAg := vpc.VpcDSValue{
-			AccountId:   stateAg.AccountId,
-			CidrCount:   stateAg.CidrCount,
-			Cidrs:       stateAg.Cidrs,
-			CreatedAt:   stateAg.CreatedAt,
-			CreatedBy:   stateAg.CreatedBy,
-			Description: plan.Description,
-			Id:          stateAg.Id,
-			ModifiedAt:  stateAg.ModifiedAt,
-			ModifiedBy:  stateAg.ModifiedBy,
-			Name:        stateAg.Name,
-			State:       stateAg.State,
-			ZoneType:    stateAg.ZoneType,
-			Zones:       stateAg.Zones,
-		}
-
-		if descriptionChanged {
-			mergedAg.ModifiedAt = types.StringUnknown()
-			mergedAg.ModifiedBy = types.StringUnknown()
-		} else {
-			mergedAg.ModifiedAt = stateAg.ModifiedAt
-			mergedAg.ModifiedBy = stateAg.ModifiedBy
-		}
-
-		mergedObj, diags := types.ObjectValueFrom(ctx, mergedAg.AttributeTypes(), mergedAg)
-		resp.Diagnostics.Append(diags...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-
-		plan.Vpc = mergedObj
-		resp.Diagnostics.Append(resp.Plan.Set(ctx, plan)...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-	}
+	plan.Vpc = mergedObj
+	resp.Diagnostics.Append(resp.Plan.Set(ctx, *plan)...)
+	return !resp.Diagnostics.HasError()
 }

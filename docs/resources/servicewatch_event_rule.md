@@ -85,6 +85,8 @@ variable "tags" {
 
 ### Required
 
+- `name` (String) The name of the event rule. It cannot be changed after the event rule is created.
+ - example : Event rule 1
 - `service_id` (String) The unique identifier of the service.
  - example: YOUR RESOURCE'S SERVICE_ID
 
@@ -98,8 +100,6 @@ variable "tags" {
  - example: YOUR RESOURCE'S EVENT_IDS
 - `event_rule_id` (String) The unique identifier of the event rule.
  - example: YOUR RESOURCE'S EVENT_RULE_ID
-- `name` (String) The name of the event rule.
- - example : Event rule 1
 - `none_attributes` (List of String) List of attributes to assign to None.
  - example : ["attribute1", "attribute2"]
 - `recipient_ids` (List of String) Notification recipient IDs. All of them share the recipient_type.
@@ -113,6 +113,7 @@ variable "tags" {
 - `tags` (Map of String) A map of key-value pairs representing tags for the resource.
   - Keys must be a maximum of 128 characters.
   - Values must be a maximum of 256 characters.
+  - Tags cannot be changed after the event rule is created.
 
 ### Read-Only
 

@@ -5,13 +5,13 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/resourcemanager"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/filter"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/region"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	resourcemanager "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/resourcemanagerv1d1"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/filter"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/region"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -50,74 +50,80 @@ func (d *resourceManagerResourceGroupDataSource) Schema(_ context.Context, _ dat
 			"region": region.DataSourceSchema(),
 			"tags":   tag.DataSourceSchema(),
 			common.ToSnakeCase("Id"): schema.StringAttribute{
-				Description:         "The unique identifier of the resource group.",
-				MarkdownDescription: "The unique identifier of the resource group.\n\nExample: `e4b2c3f8a1d94b6b9f7e8c2d3a4f5b67`",
-				Optional:            true,
+				Description: "The unique identifier of the resource group.  \n" +
+					"  - example : '1486t61d84b354fb9135cc467owe1346'  \n",
+				Optional: true,
 			},
 			common.ToSnakeCase("Name"): schema.StringAttribute{
-				Description:         "The name of the resource group.",
-				MarkdownDescription: "The name of the resource group.\n\nExample: `example-rg`",
-				Optional:            true,
+				Description: "The name of the resource group.  \n" +
+					"  - example : 'resource-group-1'  \n" +
+					"  - maxLength : 256  \n" +
+					"  - minLength : 1  \n",
+				Optional: true,
 				Validators: []validator.String{
 					stringvalidator.LengthBetween(1, 256),
 				},
 			},
 			common.ToSnakeCase("ResourceGroup"): schema.SingleNestedAttribute{
-				Description:         "The detailed information of the resource group.",
-				MarkdownDescription: "The detailed information of the resource group.\n\nExample: See nested attributes below.",
-				Computed:            true,
+				Description: "The detailed information of the resource group.",
+				Computed:    true,
 				Attributes: map[string]schema.Attribute{
-					"tags": tag.DataSourceSchema(),
+					// The tags actually attached to the resource group, read with tag.GetTags.
+					"tags": schema.MapAttribute{
+						Description: "Tags attached to the resource group.",
+						ElementType: types.StringType,
+						Computed:    true,
+					},
 					common.ToSnakeCase("CreatedAt"): schema.StringAttribute{
-						Description:         "Creation timestamp.",
-						MarkdownDescription: "The creation timestamp of the resource group.\n\nExample: `2023-10-27T10:00:00Z`",
-						Computed:            true,
+						Description: "Creation timestamp.  \n" +
+							"  - example : '2024-05-17T00:23:17Z'  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("CreatedBy"): schema.StringAttribute{
-						Description:         "Creator identifier.",
-						MarkdownDescription: "The user ID of the creator.\n\nExample: `e4b2c3f8a1d94b6b9f7e8c2d3a4f5b67`",
-						Computed:            true,
+						Description: "Creator identifier.  \n" +
+							"  - example : '90dddfc2b1e04edba54ba2b41539a9ac'  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("Description"): schema.StringAttribute{
-						Description:         "Description of the resource group.",
-						MarkdownDescription: "Description of the resource group.\n\nExample: `My resource group`",
-						Computed:            true,
+						Description: "Description of the resource group.  \n" +
+							"  - example : 'This is a discription of resource group'  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("Id"): schema.StringAttribute{
-						Description:         "Identifier of the resource group.",
-						MarkdownDescription: "The unique identifier of the resource group.\n\nExample: `e4b2c3f8a1d94b6b9f7e8c2d3a4f5b67`",
-						Computed:            true,
+						Description: "The unique identifier of the resource group.  \n" +
+							"  - example : '1486t61d84b354fb9135cc467owe1346'  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("ModifiedAt"): schema.StringAttribute{
-						Description:         "Modification timestamp.",
-						MarkdownDescription: "The modification timestamp of the resource group.\n\nExample: `2023-10-27T10:00:00Z`",
-						Computed:            true,
+						Description: "Modification timestamp.  \n" +
+							"  - example : '2024-05-17T00:23:17Z'  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("ModifiedBy"): schema.StringAttribute{
-						Description:         "Modifier identifier.",
-						MarkdownDescription: "The user ID of the modifier.\n\nExample: `e4b2c3f8a1d94b6b9f7e8c2d3a4f5b67`",
-						Computed:            true,
+						Description: "Modifier identifier.  \n" +
+							"  - example : '90dddfc2b1e04edba54ba2b41539a9ac'  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("Name"): schema.StringAttribute{
-						Description:         "Name of the resource group.",
-						MarkdownDescription: "The name of the resource group.\n\nExample: `example-rg`",
-						Computed:            true,
+						Description: "Name of the resource group.  \n" +
+							"  - example : 'resource-group-1'  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("Region"): schema.StringAttribute{
-						Description:         "Region code.",
-						MarkdownDescription: "The region code where the resource group is located.\n\nExample: `kr-west1`",
-						Computed:            true,
+						Description: "The region code where the resource is located.  \n" +
+							"  - example : 'kr-west1'  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("Srn"): schema.StringAttribute{
-						Description:         "System Resource Name.",
-						MarkdownDescription: "The System Resource Name (SRN) of the resource group.\n\nExample: `srn:s::13d97ad943ca452481d624f78391df13:kr-west1::resourcemanager:resource-group/70636f984e564b3c9e54e74a53f9318d`",
-						Computed:            true,
+						Description: "The Samsung Cloud Platform Resource Name (SRN) of the resource group.  \n" +
+							"  - example : 'srn:s::13d97ad943ca452481d624f78391df13:kr-west1::resourcemanager:resource-group/70636f984e564b3c9e54e74a53f9318d'  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("ResourceTypes"): schema.ListAttribute{
-						ElementType:         types.StringType,
-						Description:         "List of resource types.",
-						MarkdownDescription: "A list of resource types associated with the group.\n\nExample: `[\"virtual-server\"]`",
-						Computed:            true,
+						ElementType: types.StringType,
+						Description: "A list of resource types associated with the group.  \n" +
+							"  - example : [\"resourcemanager:resource-group\", \"loggingaudit:trail\"]  \n",
+						Computed: true,
 					},
 					common.ToSnakeCase("GroupDefinitionTags"): schema.ListNestedAttribute{
 						Description:         "List of group definition tags.",
@@ -126,14 +132,20 @@ func (d *resourceManagerResourceGroupDataSource) Schema(_ context.Context, _ dat
 						NestedObject: schema.NestedAttributeObject{
 							Attributes: map[string]schema.Attribute{
 								common.ToSnakeCase("Key"): schema.StringAttribute{
-									Description:         "Tag key.",
-									MarkdownDescription: "The key of the tag.\n\nExample: `Environment`",
-									Computed:            true,
+									Description: "The key of the tag.  \n" +
+										"  - example : 'Environment'  \n" +
+										"  - maxLength : 128  \n" +
+										"  - minLength : 1  \n" +
+										"  - pattern : '^[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ \\+\\-\\=\\.\\_:/@]*$'  \n",
+									Computed: true,
 								},
 								common.ToSnakeCase("Value"): schema.StringAttribute{
-									Description:         "Tag value.",
-									MarkdownDescription: "The value of the tag.\n\nExample: `Production`",
-									Computed:            true,
+									Description: "The value of the tag.  \n" +
+										"  - example : 'production'  \n" +
+										"  - maxLength : 256  \n" +
+										"  - minLength : 0  \n" +
+										"  - pattern : '^[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ \\+\\-\\=\\.\\_:/@]*$'  \n",
+									Computed: true,
 								},
 							},
 						},
@@ -165,7 +177,7 @@ func (d *resourceManagerResourceGroupDataSource) Configure(_ context.Context, re
 		return
 	}
 
-	d.client = inst.Client.ResourceManager
+	d.client = inst.Client.ResourceManagerV1Dot1
 	d.clients = inst.Client
 }
 
@@ -218,6 +230,17 @@ func (d *resourceManagerResourceGroupDataSource) Read(ctx context.Context, req d
 			groupDefinitionTags = append(groupDefinitionTags, tagState)
 		}
 
+		// The response holds the tags of the resource group itself, not the tags argument, which is a search condition.
+		tagsMap, err := tag.GetTags(d.clients, "resourcemanager", "resource-group", resourceGroup.Id, false)
+		if err != nil {
+			detail := client.GetDetailFromError(err)
+			resp.Diagnostics.AddError(
+				"Error reading Resource Group tags",
+				"Could not read tags of Resource Group ID "+resourceGroup.Id+": "+err.Error()+"\nReason: "+detail,
+			)
+			return
+		}
+
 		resourceGroupModel := resourcemanager.ResourceGroup{
 			CreatedAt:           types.StringValue(resourceGroup.CreatedAt.Format(time.RFC3339)),
 			CreatedBy:           types.StringValue(resourceGroup.CreatedBy),
@@ -228,7 +251,7 @@ func (d *resourceManagerResourceGroupDataSource) Read(ctx context.Context, req d
 			Name:                types.StringPointerValue(resourceGroup.Name.Get()),
 			Region:              types.StringPointerValue(resourceGroup.Region.Get()),
 			Srn:                 types.StringValue(resourceGroup.Srn),
-			Tags:                state.Tags,
+			Tags:                tagsMap,
 			ResourceTypes:       resourceTypesObject,
 			GroupDefinitionTags: groupDefinitionTags,
 		}

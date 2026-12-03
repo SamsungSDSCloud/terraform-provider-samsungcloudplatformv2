@@ -72,6 +72,8 @@ Read-Only:
   - example: YOUR RESOURCE'S CREATED_BY
 - `current_node_count` (Number) Current Node Count
   - example: 1
+- `deletion_protection_enabled` (Boolean) Node Pool Deletion Protection Enabled
+  - example: true
 - `desired_node_count` (Number) Desired Node Count
   - example: 2
 - `id` (String) Nodepool ID

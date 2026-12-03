@@ -33,4 +33,5 @@ const (
 const (
 	ServerStateActive  = "ACTIVE"
 	ServerStateShutoff = "SHUTOFF"
+	ServerStateDeallocated = "DEALLOCATED"
 )

@@ -3,17 +3,16 @@ package loadbalancer
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
-	"strings"
-
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/loadbalancerv1d4"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	virtualserverutil "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/virtualserver"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scploadbalancerv1d4 "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/loadbalancer/1.4"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/loadbalancerv1d5"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	virtualserverutil "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/virtualserver"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	sdkloadbalancerv1d5 "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/loadbalancer/1.5"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -28,6 +27,7 @@ var (
 	_ resource.Resource                = &loadbalancerLoadbalancerResource{}
 	_ resource.ResourceWithConfigure   = &loadbalancerLoadbalancerResource{}
 	_ resource.ResourceWithImportState = &loadbalancerLoadbalancerResource{}
+	_ resource.ResourceWithModifyPlan  = &loadbalancerLoadbalancerResource{}
 )
 
 // NewLoadBalancerLoadBalancerResource is a helper function to simplify the provider implementation.
@@ -38,7 +38,7 @@ func NewLoadBalancerLoadBalancerResource() resource.Resource {
 // loadbalancerLoadbalancerResource is the data source implementation.
 type loadbalancerLoadbalancerResource struct {
 	config     *scpsdk.Configuration
-	clientv1d4 *loadbalancerv1d4.Client
+	clientv1d5 *loadbalancerv1d5.Client
 	clients    *client.SCPClient
 }
 
@@ -98,7 +98,7 @@ func (r *loadbalancerLoadbalancerResource) Schema(_ context.Context, _ resource.
 					common.ToSnakeCase("LayerType"): schema.StringAttribute{
 						Description: "The layer type of the Load Balancer.\n" +
 							"  - example : L7\n" +
-							"  - pattern : L4 | L7\n",
+							"  - pattern : L4 | L7 | L4_DSR\n",
 						Optional: true,
 					},
 					common.ToSnakeCase("ModifiedAt"): schema.StringAttribute{
@@ -186,7 +186,7 @@ func (r *loadbalancerLoadbalancerResource) Schema(_ context.Context, _ resource.
 					common.ToSnakeCase("LayerType"): schema.StringAttribute{
 						Description: "The layer type of the Load Balancer.\n" +
 							"  - example : L7\n" +
-							"  - pattern : L4 | L7\n",
+							"  - pattern : L4 | L7 | L4_DSR\n",
 						Optional: true,
 					},
 					common.ToSnakeCase("Name"): schema.StringAttribute{
@@ -262,7 +262,7 @@ func (r *loadbalancerLoadbalancerResource) Configure(_ context.Context, req reso
 		return
 	}
 
-	r.clientv1d4 = inst.Client.LoadBalancerV1d4
+	r.clientv1d5 = inst.Client.LoadBalancerV1d5
 }
 
 func (r *loadbalancerLoadbalancerResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
@@ -272,7 +272,7 @@ func (r *loadbalancerLoadbalancerResource) ImportState(ctx context.Context, req 
 // Create creates the resource and sets the initial Terraform state.
 func (r *loadbalancerLoadbalancerResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	// Retrieve values from plan
-	var plan loadbalancerv1d4.LoadbalancerResource
+	var plan loadbalancerv1d5.LoadbalancerResource
 	diags := req.Plan.Get(ctx, &plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -280,7 +280,7 @@ func (r *loadbalancerLoadbalancerResource) Create(ctx context.Context, req resou
 	}
 
 	// Create new Loadbalancer
-	data, err := r.clientv1d4.CreateLoadbalancer(ctx, plan)
+	data, err := r.clientv1d5.CreateLoadbalancer(ctx, plan)
 	if err != nil {
 		detail := client.GetDetailFromError(err)
 		resp.Diagnostics.AddError(
@@ -324,7 +324,7 @@ func (r *loadbalancerLoadbalancerResource) Create(ctx context.Context, req resou
 // Read refreshes the Terraform state with the latest data.
 func (r *loadbalancerLoadbalancerResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	// Get current state
-	var state loadbalancerv1d4.LoadbalancerResource
+	var state loadbalancerv1d5.LoadbalancerResource
 	diags := req.State.Get(ctx, &state)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -332,7 +332,7 @@ func (r *loadbalancerLoadbalancerResource) Read(ctx context.Context, req resourc
 	}
 
 	// Get refreshed order value from Loadbalancer
-	data, err := r.clientv1d4.GetLoadbalancer(ctx, state.Id.ValueString())
+	data, err := r.clientv1d5.GetLoadbalancer(ctx, state.Id.ValueString())
 	if err != nil {
 		if strings.Contains(err.Error(), "404") {
 			resp.State.RemoveResource(ctx)
@@ -355,7 +355,7 @@ func (r *loadbalancerLoadbalancerResource) Read(ctx context.Context, req resourc
 	// Only populate if nil (e.g., after import) — preserve user config values otherwise
 	if state.LoadbalancerCreate == nil {
 		emptyTags, _ := types.MapValue(types.StringType, map[string]attr.Value{})
-		state.LoadbalancerCreate = &loadbalancerv1d4.LoadbalancerCreate{
+		state.LoadbalancerCreate = &loadbalancerv1d5.LoadbalancerCreate{
 			Name:           types.StringValue(data.Loadbalancer.Name),
 			Description:    virtualserverutil.ToNullableStringValue(data.Loadbalancer.Description.Get()),
 			LayerType:      types.StringValue(data.Loadbalancer.LayerType),
@@ -376,7 +376,7 @@ func (r *loadbalancerLoadbalancerResource) Read(ctx context.Context, req resourc
 // Update updates the resource and sets the updated Terraform state on success.
 func (r *loadbalancerLoadbalancerResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	// Retrieve values from plan
-	var state loadbalancerv1d4.LoadbalancerResource
+	var state loadbalancerv1d5.LoadbalancerResource
 	diags := req.Plan.Get(ctx, &state)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -384,7 +384,7 @@ func (r *loadbalancerLoadbalancerResource) Update(ctx context.Context, req resou
 	}
 
 	// Update existing order
-	_, err := r.clientv1d4.UpdateLoadbalancer(ctx, state.Id.ValueString(), state)
+	_, err := r.clientv1d5.UpdateLoadbalancer(ctx, state.Id.ValueString(), state)
 	if err != nil {
 		detail := client.GetDetailFromError(err)
 		resp.Diagnostics.AddError(
@@ -425,7 +425,7 @@ func (r *loadbalancerLoadbalancerResource) Update(ctx context.Context, req resou
 // Delete deletes the resource and removes the Terraform state on success.
 func (r *loadbalancerLoadbalancerResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	// Retrieve values from state
-	var state loadbalancerv1d4.LoadbalancerResource
+	var state loadbalancerv1d5.LoadbalancerResource
 	diags := req.State.Get(ctx, &state)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -433,7 +433,7 @@ func (r *loadbalancerLoadbalancerResource) Delete(ctx context.Context, req resou
 	}
 
 	// Delete existing Loadbalancer
-	err := r.clientv1d4.DeleteLoadbalancer(ctx, state.Id.ValueString())
+	err := r.clientv1d5.DeleteLoadbalancer(ctx, state.Id.ValueString())
 	if err != nil {
 		detail := client.GetDetailFromError(err)
 		resp.Diagnostics.AddError(
@@ -476,8 +476,8 @@ func convertList(zones []string) types.List {
 	return types.ListValueMust(types.StringType, elements)
 }
 
-func createLoadbalancerModelForRead(data *scploadbalancerv1d4.LoadbalancerShowResponseV1Dot4) loadbalancerv1d4.LoadbalancerCreateResponseDetail {
-	return loadbalancerv1d4.LoadbalancerCreateResponseDetail{
+func createLoadbalancerModelForRead(data *sdkloadbalancerv1d5.LoadbalancerShowResponseV1Dot4) loadbalancerv1d5.LoadbalancerCreateResponseDetail {
+	return loadbalancerv1d5.LoadbalancerCreateResponseDetail{
 		AccountId:        types.StringValue(data.Loadbalancer.AccountId),
 		CreatedAt:        types.StringValue(data.Loadbalancer.CreatedAt.Format(time.RFC3339)),
 		CreatedBy:        types.StringValue(data.Loadbalancer.CreatedBy),
@@ -501,7 +501,7 @@ func createLoadbalancerModelForRead(data *scploadbalancerv1d4.LoadbalancerShowRe
 
 func (r *loadbalancerLoadbalancerResource) getLoadbalancerRefreshFunc(ctx context.Context, id string) func() (interface{}, string, error) {
 	return func() (interface{}, string, error) {
-		data, err := r.clientv1d4.GetLoadbalancer(ctx, id)
+		data, err := r.clientv1d5.GetLoadbalancer(ctx, id)
 		if err != nil {
 			return nil, "", err
 		}
@@ -509,4 +509,44 @@ func (r *loadbalancerLoadbalancerResource) getLoadbalancerRefreshFunc(ctx contex
 	}
 }
 
+func (r *loadbalancerLoadbalancerResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	// Destroy: plan null -> skip
+	if req.Plan.Raw.IsNull() {
+		return
+	}
+	// Update: state có giá trị -> skip
+	if !req.State.Raw.IsNull() {
+		return
+	}
 
+	var plan loadbalancerv1d5.LoadbalancerResource
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Create: validate L4_DSR
+	layerType := plan.LoadbalancerCreate.LayerType
+	if layerType.IsNull() || layerType.IsUnknown() || !strings.EqualFold(layerType.ValueString(), "L4_DSR") {
+		return
+	} else {
+		sourceNatIp := plan.LoadbalancerCreate.SourceNatIp
+		if !sourceNatIp.IsNull() && !sourceNatIp.IsUnknown() && sourceNatIp.ValueString() != "" {
+			resp.Diagnostics.AddError("Invalid L4_DSR LoadBalancer configuration",
+				"Source NAT IP must not be specified when layer_type is L4_DSR.")
+		}
+
+		zones := plan.LoadbalancerCreate.Zones
+		if !zones.IsNull() && !zones.IsUnknown() {
+			var zoneElements []attr.Value
+			resp.Diagnostics.Append(zones.ElementsAs(ctx, &zoneElements, false)...)
+			if resp.Diagnostics.HasError() {
+				return
+			}
+			if len(zoneElements) > 0 {
+				resp.Diagnostics.AddError("Invalid L4_DSR LoadBalancer configuration",
+					"Zones must be empty when layer_type is L4_DSR (Single-AZ only).")
+			}
+		}
+	}
+}

@@ -62,9 +62,8 @@ variable "id" {
   - example: 'none'
 - `state` (String) The current lifecycle state of the volume. Valid values: creating, available, error, deleting. 
   - example: 'available'
-- `type_name` (String) Volume Type Name 
-  - example: 'HDD' 
-  - pattern: `^(HDD|SSD|HighPerformanceSSD|SSD_SAP_S|SSD_SAP_E)$`
+- `type_name` (String) Volume Type Name, e.g. HDD, SSD, HighPerformanceSSD, SSD_SAP_S, SSD_SAP_E. Available values depend on the environment and product. 
+  - example: 'HDD'
 - `usage` (Number) The current usage of the volume in GiB. 
   - example: 100000
 - `zone` (String) Zone 

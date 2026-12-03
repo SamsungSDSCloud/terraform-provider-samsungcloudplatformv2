@@ -124,7 +124,12 @@ Read-Only:
 
 - `account_id` (String)
 - `created_at` (String)
+- `created_by` (String)
 - `id` (String)
 - `modified_at` (String)
+- `modified_by` (String)
 - `name` (String)
+- `private_prometheus_endpoint` (String)
+- `public_acl_state` (String)
+- `public_prometheus_endpoint` (String)
 - `state` (String)

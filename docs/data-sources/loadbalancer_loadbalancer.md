@@ -56,7 +56,7 @@ Optional:
   - example: YOUR RESOURCE'S FIREWALL_ID
 - `layer_type` (String) The layer type of the Load Balancer.
   - example : L7
-  - pattern : L4 | L7
+  - pattern : L4 | L4_DSR | L7
 - `name` (String) The name of the LoadBalancer.
   - example : LoadBalancer01
   - minLength : 1

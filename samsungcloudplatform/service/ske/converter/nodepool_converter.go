@@ -3,12 +3,12 @@ package converter
 import (
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/ske"
-	scpske "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/ske/1.6"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/ske"
+	scpske "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/ske/1.7"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-func NodepoolResponseToNodepoolModel(data *scpske.NodepoolShowResponseV1Dot5) ske.Nodepool {
+func NodepoolResponseToNodepoolModel(data *scpske.NodepoolShowResponseV1Dot7) ske.Nodepool {
 	nodepoolElement := data.GetNodepool()
 	nodepoolModel := ske.Nodepool{
 		Id:                  types.StringValue(nodepoolElement.Id),
@@ -54,6 +54,7 @@ func NodepoolResponseToNodepoolModel(data *scpske.NodepoolShowResponseV1Dot5) sk
 		PreferredIps:        types.StringPointerValue(nodepoolElement.PreferredIps.Get()),
 		SubnetId:            types.StringValue(nodepoolElement.SubnetId),
 		Zone:                types.StringValue(nodepoolElement.Zone),
+		DeletionProtectionEnabled: types.BoolValue(nodepoolElement.DeletionProtectionEnabled),
 		CreatedAt:           types.StringValue(nodepoolElement.CreatedAt.Format(time.RFC3339)),
 		CreatedBy:           types.StringValue(nodepoolElement.CreatedBy),
 		ModifiedAt:          types.StringValue(nodepoolElement.ModifiedAt.Format(time.RFC3339)),

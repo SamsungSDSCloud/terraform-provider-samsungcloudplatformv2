@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/ske"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/ske"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -34,8 +34,9 @@ func (d *skeClusterDeletionProtectionDataSource) Metadata(_ context.Context, req
 
 func (d *skeClusterDeletionProtectionDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description:         "Gets the deletion protection status of an SKE cluster.",
-		MarkdownDescription: "Gets the deletion protection status of an SKE cluster.",
+		DeprecationMessage:  "This data source is deprecated and will be removed",
+		Description:         "Gets the deletion protection status of an SKE cluster. **(Deprecated)**",
+		MarkdownDescription: "Gets the deletion protection status of an SKE cluster. **(Deprecated)** Use the `deletion_protection_enabled` attribute of the `samsungcloudplatformv2_ske_cluster` data source instead. This data source will be removed in a future release.",
 		Attributes: map[string]schema.Attribute{
 			"cluster_id": schema.StringAttribute{
 				Description:         "Cluster ID\n  - example: 0fdd87aab8cb46f59b7c1f81ed03fb3e",

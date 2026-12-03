@@ -3,9 +3,9 @@ package searchengine
 import (
 	"context"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	searchengine "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/searchengine/1.2"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	searchengine "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/searchengine/1.3"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -114,33 +114,36 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 	}
 
 	// InstanceGroups
-	var convertedInstanceGroups []searchengine.SearchEngineInstanceGroupRequest
+	var convertedInstanceGroups []searchengine.SearchEngineInstanceGroupRequestV1Dot3
 	var igVals []database.InstanceGroup
 	request.InstanceGroups.ElementsAs(ctx, &igVals, false)
 	for _, instanceGroup := range igVals {
-		var convertedBlockStorage []searchengine.SearchEngineBlockStorageGroupRequest
+		var convertedBlockStorage []searchengine.SearchEngineBlockStorageGroupRequestWithQos
 		var bsVals []database.BlockStorageGroup
 		instanceGroup.BlockStorageGroups.ElementsAs(ctx, &bsVals, false)
 		for _, blockStorage := range bsVals {
-			convertedBlockStorage = append(convertedBlockStorage, searchengine.SearchEngineBlockStorageGroupRequest{
-				RoleType:   searchengine.OsDataBackupBlockStorageGroupRoleType(blockStorage.RoleType.ValueString()),
-				SizeGb:     blockStorage.SizeGb.ValueInt32(),
-				VolumeType: searchengine.VolumeType(blockStorage.VolumeType.ValueString()).Ptr(),
+			convertedBlockStorage = append(convertedBlockStorage, searchengine.SearchEngineBlockStorageGroupRequestWithQos{
+				RoleType:      searchengine.OsDataBackupBlockStorageGroupRoleType(blockStorage.RoleType.ValueString()),
+				SizeGb:        blockStorage.SizeGb.ValueInt32(),
+				VolumeType:    searchengine.VolumeType(blockStorage.VolumeType.ValueString()).Ptr(),
+				MaxIops:       *searchengine.NewNullableInt32(blockStorage.MaxIops.ValueInt32Pointer()),
+				MaxThroughput: *searchengine.NewNullableInt32(blockStorage.MaxThroughput.ValueInt32Pointer()),
 			})
 		}
 
-		var convertedInstance []searchengine.SearchEngineInstanceRequest
+		var convertedInstance []searchengine.SearchEngineInstanceRequestV1Dot3
 		var instVals []database.Instance
 		instanceGroup.Instances.ElementsAs(ctx, &instVals, false)
 		for _, instance := range instVals {
-			convertedInstance = append(convertedInstance, searchengine.SearchEngineInstanceRequest{
+			convertedInstance = append(convertedInstance, searchengine.SearchEngineInstanceRequestV1Dot3{
 				RoleType:         searchengine.SearchEngineInstanceRoleType(instance.RoleType.ValueString()),
 				ServiceIpAddress: *searchengine.NewNullableString(instance.ServiceIpAddress.ValueStringPointer()),
 				PublicIpId:       *searchengine.NewNullableString(instance.PublicIpId.ValueStringPointer()),
+				ZoneName:         *searchengine.NewNullableString(instance.ZoneName.ValueStringPointer()),
 			})
 		}
 
-		convertedInstanceGroups = append(convertedInstanceGroups, searchengine.SearchEngineInstanceGroupRequest{
+		convertedInstanceGroups = append(convertedInstanceGroups, searchengine.SearchEngineInstanceGroupRequestV1Dot3{
 			BlockStorageGroups: convertedBlockStorage,
 			Instances:          convertedInstance,
 			RoleType:           searchengine.SearchEngineInstanceGroupRoleType(instanceGroup.RoleType.ValueString()),
@@ -173,7 +176,7 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 		TagsObject = append(TagsObject, tagObject)
 	}
 
-	req = req.SearchEngineClusterCreateRequestV1Dot1(searchengine.SearchEngineClusterCreateRequestV1Dot1{
+	req = req.SearchEngineClusterCreateRequestV1Dot3(searchengine.SearchEngineClusterCreateRequestV1Dot3{
 		AllowableIpAddresses:      allowableIpAddresses,
 		DbaasEngineVersionId:      request.DbaasEngineVersionId.ValueString(),
 		InitConfigOption:          convertedInitConfigOption,
@@ -203,7 +206,7 @@ func (client *Client) CheckMaintenanceOption(maintenanceOption *MaintenanceOptio
 	return !maintenanceOption.UseMaintenanceOption.ValueBool() || (maintenanceOption.StartingDayOfWeek.IsNull() && maintenanceOption.StartingTime.IsNull() && maintenanceOption.PeriodHour.IsNull())
 }
 
-func (client *Client) GetCluster(ctx context.Context, clusterId string) (*searchengine.SearchEngineClusterDetailResponseV1Dot1, int, error) {
+func (client *Client) GetCluster(ctx context.Context, clusterId string) (*searchengine.SearchEngineClusterDetailResponseV1Dot3, int, error) {
 	req := client.sdkClient.SearchengineV1SearchEngineClustersApiAPI.SearchengineShowCluster(ctx, clusterId)
 	resp, httpResponse, err := req.Execute()
 	if httpResponse == nil {
@@ -274,27 +277,39 @@ func (client *Client) SetServerType(ctx context.Context, instanceGroupId string,
 	return err
 }
 
-func (client *Client) SetBlockStorageSize(ctx context.Context, blockStorageGroupId string, sizeGb int32) error {
+func (client *Client) SetBlockStorageSize(ctx context.Context, blockStorageGroupId string, sizeGb int32, maxIops int32, maxThroughput int32) error {
 	req := client.sdkClient.SearchengineV1SearchEngineInstancesApiAPI.SearchengineSetBlockStorageSize(ctx, blockStorageGroupId)
-	reqState := &searchengine.ResizeBlockStorageGroupRequest{SizeGb: sizeGb}
-	req = req.ResizeBlockStorageGroupRequest(*reqState)
+	reqState := &searchengine.SearchEngineResizeBlockStorageGroupRequestV1Dot3{SizeGb: sizeGb}
+	if maxIops != 0 {
+		reqState.MaxIops = *searchengine.NewNullableInt32(&maxIops)
+	}
+	if maxThroughput != 0 {
+		reqState.MaxThroughput = *searchengine.NewNullableInt32(&maxThroughput)
+	}
+	req = req.SearchEngineResizeBlockStorageGroupRequestV1Dot3(*reqState)
 	_, _, err := req.Execute()
 	return err
 }
 
-func (client *Client) AddBlockStorages(ctx context.Context, instanceGroupId string, roleType string, sizeGb int32, volumeType string) error {
+func (client *Client) AddBlockStorages(ctx context.Context, instanceGroupId string, roleType string, sizeGb int32, volumeType string, maxIops int32, maxThroughput int32) error {
 	req := client.sdkClient.SearchengineV1SearchEngineInstancesApiAPI.SearchengineAddBlockStorages(ctx, instanceGroupId)
-	reqState := &searchengine.AddBlockStoragesRequest{
+	reqState := &searchengine.SearchEngineAddBlockStoragesRequestV1Dot3{
 		RoleType:   searchengine.ExtraBlockStorageGroupRoleType(roleType),
 		SizeGb:     sizeGb,
 		VolumeType: searchengine.VolumeType(volumeType).Ptr(),
 	}
-	req = req.AddBlockStoragesRequest(*reqState)
+	if maxIops != 0 {
+		reqState.MaxIops = *searchengine.NewNullableInt32(&maxIops)
+	}
+	if maxThroughput != 0 {
+		reqState.MaxThroughput = *searchengine.NewNullableInt32(&maxThroughput)
+	}
+	req = req.SearchEngineAddBlockStoragesRequestV1Dot3(*reqState)
 	_, _, err := req.Execute()
 	return err
 }
 
-func MapInstanceGroupResponses(sdkResp []searchengine.InstanceGroupResponse) []database.InstanceGroupResponse {
+func MapInstanceGroupResponses(sdkResp []searchengine.InstanceGroupResponseWithZone) []database.InstanceGroupResponse {
 	if sdkResp == nil {
 		return nil
 	}
@@ -303,23 +318,35 @@ func MapInstanceGroupResponses(sdkResp []searchengine.InstanceGroupResponse) []d
 	for i, ig := range sdkResp {
 		bsGroups := make([]database.BlockStorageGroupResponse, len(ig.BlockStorageGroups))
 		for j, bs := range ig.BlockStorageGroups {
+			var maxIops, maxThroughput int32
+			if v := bs.MaxIops.Get(); v != nil {
+				maxIops = *v
+			}
+			if v := bs.MaxThroughput.Get(); v != nil {
+				maxThroughput = *v
+			}
 			bsGroups[j] = database.BlockStorageGroupResponse{
-				Id:         bs.Id,
-				Name:       bs.Name,
-				RoleType:   string(bs.RoleType),
-				SizeGb:     bs.SizeGb,
-				VolumeType: string(bs.VolumeType),
+				Id:            bs.Id,
+				Name:          bs.Name,
+				RoleType:      string(bs.RoleType),
+				SizeGb:        bs.SizeGb,
+				VolumeType:    string(bs.VolumeType),
+				MaxIops:       maxIops,
+				MaxThroughput: maxThroughput,
 			}
 		}
 
 		instances := make([]database.InstanceResponse, len(ig.Instances))
 		for j, it := range ig.Instances {
-			var pubIP, serviceIP string
+			var pubIP, serviceIP, zoneName string
 			if it.ServiceIpAddress.Get() != nil {
 				serviceIP = *it.ServiceIpAddress.Get()
 			}
 			if it.PublicIpId.Get() != nil {
 				pubIP = *it.PublicIpId.Get()
+			}
+			if it.Zone.Get() != nil {
+				zoneName = *it.Zone.Get()
 			}
 
 			instances[j] = database.InstanceResponse{
@@ -327,6 +354,7 @@ func MapInstanceGroupResponses(sdkResp []searchengine.InstanceGroupResponse) []d
 				PublicIpId:       pubIP,
 				RoleType:         string(it.RoleType),
 				ServiceIpAddress: serviceIP,
+				ZoneName:         zoneName,
 			}
 		}
 
@@ -359,4 +387,28 @@ func (client *Client) GetInstance(ctx context.Context, clusterId string, instanc
 	req := client.sdkClient.SearchengineV1SearchEngineInstancesApiAPI.SearchengineShowInstance(ctx, clusterId, instanceName)
 	resp, _, err := req.Execute()
 	return resp, err
+}
+
+// SetMaintenance sets or updates the weekly maintenance window. startHour and
+// startMinute are the HH and mm of the HHMM start time.
+func (client *Client) SetMaintenance(ctx context.Context, clusterId string, startDayOfWeek string, startHour string, startMinute string, termHour string) error {
+	day, err := searchengine.NewDayOfWeekFromValue(startDayOfWeek)
+	if err != nil {
+		return err
+	}
+	req := client.sdkClient.SearchengineV1SearchEngineMaintenanceApiAPI.SearchengineSetMaintenance(ctx, clusterId)
+	req = req.MaintenanceRequest(searchengine.MaintenanceRequest{
+		StartDayOfWeek: *day,
+		StartTime:      startHour,
+		StartMinute:    startMinute,
+		TermHour:       termHour,
+	})
+	_, _, err = req.Execute()
+	return err
+}
+
+// UnsetMaintenance removes the weekly maintenance window.
+func (client *Client) UnsetMaintenance(ctx context.Context, clusterId string) error {
+	_, _, err := client.sdkClient.SearchengineV1SearchEngineMaintenanceApiAPI.SearchengineUnsetMaintenance(ctx, clusterId).Execute()
+	return err
 }

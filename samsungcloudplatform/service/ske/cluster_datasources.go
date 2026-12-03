@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/ske"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/filter"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/region"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/ske"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/filter"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/region"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -64,9 +64,10 @@ func (d *skeClusterDataSources) Schema(_ context.Context, _ datasource.SchemaReq
 				Optional:    true,
 			},
 			common.ToSnakeCase("Name"): schema.StringAttribute{
-				Description: "Name\n  - example: sample-cluster",
-				Optional:    true,
-				Validators:  []validator.String{
+				Description:         "Name (partial match, contains). % and _ are matched as literal characters, not wildcards.\n  - example: sample-cluster",
+				MarkdownDescription: "Name (partial match, contains). % and _ are matched as literal characters, not wildcards.\n  - example: sample-cluster",
+				Optional:            true,
+				Validators:          []validator.String{
 					// regex: r"^[a-z0-9\-]*$",
 				},
 			},
@@ -91,6 +92,43 @@ func (d *skeClusterDataSources) Schema(_ context.Context, _ datasource.SchemaReq
 				Description: "ID List",
 				Computed:    true,
 			},
+			"clusters": schema.ListNestedAttribute{
+				Description: "A list of cluster.",
+				Computed:    true,
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"id": schema.StringAttribute{
+							Computed:            true,
+							Description:         "Cluster ID\n  - example: 0fdd87aab8cb46f59b7c1f81ed03fb3e",
+							MarkdownDescription: "Cluster ID\n  - example: 0fdd87aab8cb46f59b7c1f81ed03fb3e",
+						},
+						"name": schema.StringAttribute{
+							Computed:            true,
+							Description:         "Cluster Name\n  - example: sample-cluster",
+							MarkdownDescription: "Cluster Name\n  - example: sample-cluster",
+						},
+						"deletion_protected_nodepools": schema.ListNestedAttribute{
+							NestedObject: schema.NestedAttributeObject{
+								Attributes: map[string]schema.Attribute{
+									"id": schema.StringAttribute{
+										Computed:            true,
+										Description:         "Nodepool ID with deletion protection enabled\n  - example: 8d7a4835-1aea-4291-9c61-1a865736b392",
+										MarkdownDescription: "Nodepool ID with deletion protection enabled\n  - example: 8d7a4835-1aea-4291-9c61-1a865736b392",
+									},
+									"name": schema.StringAttribute{
+										Computed:            true,
+										Description:         "Nodepool Name with deletion protection enabled\n  - example: my-protected-nodepool",
+										MarkdownDescription: "Nodepool Name with deletion protection enabled\n  - example: my-protected-nodepool",
+									},
+								},
+							},
+							Computed:            true,
+							Description:         "List of nodepools with deletion protection enabled in the cluster\n  - example: {id='8d7a4835-1aea-4291-9c61-1a865736b392', name='my-protected-nodepool'}",
+							MarkdownDescription: "List of nodepools with deletion protection enabled in the cluster\n  - example: {id='8d7a4835-1aea-4291-9c61-1a865736b392', name='my-protected-nodepool'}",
+						},
+					},
+				},
+			},
 		},
 		Blocks: map[string]schema.Block{
 			"filter": filter.DataSourceSchema(),
@@ -107,7 +145,7 @@ func (d *skeClusterDataSources) Read(ctx context.Context, req datasource.ReadReq
 		return
 	}
 
-	ids, err := getClusters(ctx, d.clients, state)
+	ids, clusters, err := getClusters(ctx, d.clients, state)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Unable to Read Cluster",
@@ -116,6 +154,7 @@ func (d *skeClusterDataSources) Read(ctx context.Context, req datasource.ReadReq
 	}
 
 	state.Ids = ids
+	state.Clusters = clusters
 
 	diags = resp.State.Set(ctx, &state)
 	resp.Diagnostics.Append(diags...)
@@ -151,10 +190,10 @@ func (d *skeClusterDataSources) Configure(ctx context.Context, req datasource.Co
 
 const idField = "id"
 
-func getClusters(ctx context.Context, clients *client.SCPClient, state ske.ClusterDataSourceIds) ([]types.String, error) {
+func getClusters(ctx context.Context, clients *client.SCPClient, state ske.ClusterDataSourceIds) ([]types.String, []ske.ClusterSummary, error) {
 	data, err := clients.Ske.GetClusterList(ctx, state)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	contents := data.Clusters
 	filteredContents := data.Clusters
@@ -164,7 +203,7 @@ func getClusters(ctx context.Context, clients *client.SCPClient, state ske.Clust
 		filteredContents = filteredContents[:0]
 		indices, err := tag.GetTagIndices(clients, contents, tags, idField)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for i, resource := range contents {
 			if common.Contains(indices, i) {
@@ -179,7 +218,7 @@ func getClusters(ctx context.Context, clients *client.SCPClient, state ske.Clust
 		filteredContents = filteredContents[:0]
 		indices, err := filter.GetFilterIndices(contents, state.Filter)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for i, resource := range contents {
 			if common.Contains(indices, i) {
@@ -189,10 +228,16 @@ func getClusters(ctx context.Context, clients *client.SCPClient, state ske.Clust
 		contents = filteredContents
 	}
 	var ids []types.String
+	var clusters []ske.ClusterSummary
 
 	// Map response body to model
 	for _, content := range contents {
 		ids = append(ids, types.StringValue(content.Id))
+		clusters = append(clusters, ske.ClusterSummary{
+			Id:                         types.StringValue(content.Id),
+			Name:                       types.StringValue(content.Name),
+			DeletionProtectedNodepools: convertDeletionProtectedNodepoolsFromSDK(content.DeletionProtectedNodepools),
+		})
 	}
-	return ids, nil
+	return ids, clusters, nil
 }

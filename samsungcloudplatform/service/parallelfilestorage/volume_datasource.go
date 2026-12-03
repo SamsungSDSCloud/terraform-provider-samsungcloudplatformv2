@@ -3,10 +3,10 @@ package parallelfilestorage
 import (
 	"context"
 	"fmt"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/parallelfilestorage"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/parallelfilestorage"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -79,24 +79,10 @@ func VolumeDataSourceSchema() schema.Schema {
 				Description: "Volume Capacity \n" +
 					"  - example : '100' \n",
 			},
-			common.ToSnakeCase("AccessRules"): schema.SetNestedAttribute{
-				Description: "Object of AccessRule",
-				Optional:    true,
-				NestedObject: schema.NestedAttributeObject{
-					Attributes: map[string]schema.Attribute{
-						common.ToSnakeCase("ObjectId"): schema.StringAttribute{
-							Description: "Object Id \n" +
-								"  - example : '43fq3347-02q4-4aa8-ccf9-affe4917bb6f' \n",
-							Optional: true,
-						},
-						common.ToSnakeCase("ObjectType"): schema.StringAttribute{
-							Description: "Object Type" +
-								"  - example : 'VM' \n" +
-								"  - pattern: `^(VM|BM|GPU|GPU_NODE|ENDPOINT)$` \n",
-							Optional: true,
-						},
-					},
-				},
+			common.ToSnakeCase("TypeName"): schema.StringAttribute{
+				Computed: true,
+				Description: "Volume Type Name \n" +
+					"  - example : 'SSD_IB' \n",
 			},
 		},
 	}
@@ -165,23 +151,7 @@ func (d *parallelFileStorageVolumeDataSource) Read(ctx context.Context, request 
 		state.MountPath = types.StringValue(*volume.MountPath.Get())
 	}
 	state.CapacityTb = types.Int32Value(volume.CapacityTb)
-
-	// AccessRule
-	getAccessRule, err := d.client.GetVolumeAccessRules(ctx, state.Id.ValueString())
-
-	accessRules := []parallelfilestorage.AccessRuleResource{}
-	if err != nil || getAccessRule == nil || len(getAccessRule.AccessRules) == 0 {
-		accessRules = []parallelfilestorage.AccessRuleResource{}
-	} else {
-		for _, rules := range getAccessRule.AccessRules {
-			rule := parallelfilestorage.AccessRuleResource{
-				ObjectId:   types.StringValue(rules.ObjectId),
-				ObjectType: types.StringValue(rules.ObjectType),
-			}
-			accessRules = append(accessRules, rule)
-		}
-	}
-	state.AccessRules = accessRules
+	state.TypeName = types.StringValue(volume.TypeName)
 
 	diags = response.State.Set(ctx, &state)
 	response.Diagnostics.Append(diags...)

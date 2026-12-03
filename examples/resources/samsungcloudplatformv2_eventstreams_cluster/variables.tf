@@ -47,12 +47,17 @@ variable "instance_groups" {
     role_type        = string
     server_type_name = string
     block_storage_groups = list(object({
-      role_type   = string
-      volume_type = string
-      size_gb     = number
+      role_type      = string
+      volume_type    = string
+      size_gb        = number
+      max_iops       = optional(number)
+      max_throughput = optional(number)
     }))
     instances = list(object({
-      role_type = string
+      role_type          = string
+      public_ip_id       = optional(string)
+      service_ip_address = optional(string)
+      zone_name          = optional(string)
     }))
   }))
   default = [{
@@ -61,12 +66,17 @@ variable "instance_groups" {
       size_gb     = 104
       volume_type = "SSD"
       }, {
-      role_type   = "DATA"
-      size_gb     = 16
-      volume_type = "SSD"
+      max_iops       = 6000
+      max_throughput = 500
+      role_type      = "DATA"
+      size_gb        = 32
+      volume_type    = "SSD_Provisioned"
     }]
     instances = [{
-      role_type = "ZOOKEEPER_BROKER"
+      public_ip_id       = "ENTER YOUR RESOURCE'S PUBLIC_IP_ID"
+      role_type          = "ZOOKEEPER_BROKER"
+      service_ip_address = "192.170.10.239"
+      zone_name          = "kr-west1-a"
     }]
     role_type        = "ZOOKEEPER_BROKER"
     server_type_name = "ess1v2m8"

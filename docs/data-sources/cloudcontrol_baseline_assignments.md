@@ -42,13 +42,13 @@ variable "landing_zone_id" {
 variable "resource_type" {
   description = "Resource type to filter by (OU or ACCOUNT)"
   type        = string
-  default     = ""
+  default     = "OU"
 }
 
 variable "status" {
   description = "Baseline assignment status to filter by"
   type        = string
-  default     = ""
+  default     = "REGISTRATION_FAILED"
 }
 ```
 

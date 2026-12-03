@@ -6,14 +6,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/virtualserver"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/vpc"
-	common "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	virtualserverutil "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/virtualserver"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpvirtualserver "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/virtualserver/1.5"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/virtualserver"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/vpc"
+	common "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	virtualserverutil "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/virtualserver"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpvirtualserver "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/virtualserver/1.6"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -268,6 +268,7 @@ func (r *virtualServerServerResource) Schema(_ context.Context, _ resource.Schem
 					"  - maxLength: 63\n" +
 					"  - pattern: ^[a-zA-Z0-9-_ ]*$",
 				Required: true,
+				Validators: serverNameValidators(),
 			},
 			common.ToSnakeCase("PlannedComputeOsType"): schema.StringAttribute{
 				Description:         "Planned compute OS type.",
@@ -336,17 +337,22 @@ func (r *virtualServerServerResource) Schema(_ context.Context, _ resource.Schem
 			common.ToSnakeCase("State"): schema.StringAttribute{
 				Description: "Server state.\n" +
 					"  - example: ACTIVE\n" +
-					"  - Available values: ACTIVE, SHUTOFF\n" +
+					"  - Available values: ACTIVE, SHUTOFF, DEALLOCATED\n" +
 					"  - Only ACTIVE is allowed when creating a server. " +
-					"To stop a server, create it first and then change this value to SHUTOFF.",
+					"To stop a server, create it first and then change this value to SHUTOFF.\n" +
+					"  - DEALLOCATED is only available for GPU Server (product_offering = gpu_server / k8s_gpu_vm), " +
+					"and from DEALLOCATED the state can only be changed back to ACTIVE.",
 				MarkdownDescription: "Server state.\n" +
 					"  - example: ACTIVE\n" +
-					"  - Available values: ACTIVE, SHUTOFF\n" +
+					"  - Available values: ACTIVE, SHUTOFF, DEALLOCATED\n" +
 					"  - Only ACTIVE is allowed when creating a server. " +
-					"To stop a server, create it first and then change this value to SHUTOFF.",
+					"To stop a server, create it first and then change this value to SHUTOFF.\n" +
+					"  - DEALLOCATED is only available for GPU Server (product_offering = gpu_server / k8s_gpu_vm), " +
+					"and from DEALLOCATED the state can only be changed back to ACTIVE.",
 				Optional:      true,
 				Computed:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				Validators:    serverStateValidators(),
 			},
 			common.ToSnakeCase("BootVolume"): schema.SingleNestedAttribute{
 				Description:         "Boot volume settings. Defines the root disk where OS is installed.",
@@ -369,6 +375,7 @@ func (r *virtualServerServerResource) Schema(_ context.Context, _ resource.Schem
 						Description:         "Volume size (GiB). Must be a multiple of 8.",
 						MarkdownDescription: "Volume size (GiB). Must be a multiple of 8.\n  - example: 104\n  - minimum: 8",
 						Required:            true,
+						Validators:          volumeSizeValidators(),
 					},
 					common.ToSnakeCase("Type"): schema.StringAttribute{
 						Description:         "Volume type. Defaults to SSD if not specified.",
@@ -418,6 +425,7 @@ func (r *virtualServerServerResource) Schema(_ context.Context, _ resource.Schem
 							Description:         "Volume size (GiB). Must be a multiple of 8.",
 							MarkdownDescription: "Volume size (GiB). Must be a multiple of 8.\n  - example: 104\n  - minimum: 8",
 							Required:            true,
+							Validators:          volumeSizeValidators(),
 						},
 						common.ToSnakeCase("Type"): schema.StringAttribute{
 							Description:         "Volume type. Defaults to SSD_Provisioned if not specified.",
@@ -978,7 +986,7 @@ func (r *virtualServerServerResource) mapNetworksBySubnetOnly(
 
 func (r *virtualServerServerResource) processNetworks(
 	ctx context.Context,
-	resp *scpvirtualserver.ServerShowResponseV1Dot5,
+	resp *scpvirtualserver.ServerShowResponseV1Dot6,
 	state virtualserver.ServerResource,
 ) (types.Map, error) {
 	var networkMap map[string]virtualserver.ServerResourceNetwork
@@ -1067,7 +1075,7 @@ func (r *virtualServerServerResource) processNetworks(
 // metadata 는 Computed 전용이라 config 로 지정할 수 없다. 즉 비교 대상인 config 값이
 // 없으므로 API 가 HA_Enabled 같은 키를 덧붙여도 apply 가 깨지지 않는다.
 // 플랫폼이 관리하는 값을 있는 그대로 보여주는 것이 이 속성의 역할이다.
-func (r *virtualServerServerResource) processMetadata(resp *scpvirtualserver.ServerShowResponseV1Dot5) types.Map {
+func (r *virtualServerServerResource) processMetadata(resp *scpvirtualserver.ServerShowResponseV1Dot6) types.Map {
 	metadataMap := make(map[string]attr.Value)
 	for k, v := range resp.Metadata {
 		// v.(string) 단정은 API 가 string 이 아닌 값을 주면 panic 한다.
@@ -1084,7 +1092,7 @@ func (r *virtualServerServerResource) processMetadata(resp *scpvirtualserver.Ser
 
 func (r *virtualServerServerResource) processSecurityGroups(
 	ctx context.Context,
-	resp *scpvirtualserver.ServerShowResponseV1Dot5,
+	resp *scpvirtualserver.ServerShowResponseV1Dot6,
 	state virtualserver.ServerResource,
 ) ([]attr.Value, error) {
 	getSecurityGroups, err := r.client.GetServerSecurityGroupList(ctx, resp.Id)
@@ -1127,7 +1135,7 @@ func (r *virtualServerServerResource) processSecurityGroups(
 }
 
 func (r *virtualServerServerResource) MapGetResponseToState(ctx context.Context,
-	resp *scpvirtualserver.ServerShowResponseV1Dot5, state virtualserver.ServerResource, tagsMap types.Map) (virtualserver.ServerResource, error) {
+	resp *scpvirtualserver.ServerShowResponseV1Dot6, state virtualserver.ServerResource, tagsMap types.Map) (virtualserver.ServerResource, error) {
 	networks, err := r.processNetworks(ctx, resp, state)
 	if err != nil {
 		return virtualserver.ServerResource{}, err
@@ -1154,6 +1162,24 @@ func (r *virtualServerServerResource) MapGetResponseToState(ctx context.Context,
 		// 이전에는 err 를 받아놓고 검사하지 않아, 볼륨 조회가 실패해도
 		// 에러 없이 빈 boot_volume / extra_volumes 가 state 에 들어갔다.
 		return virtualserver.ServerResource{}, err
+	}
+
+	// DEALLOCATED 서버는 호스트에서 내려가 API 가 zone 을 "" 로 반환한다.
+	// zone 은 Required 라 설정값과 다른 값을 state 에 넣으면 apply 시
+	// "Provider produced inconsistent result" 가 나므로 기존 값(plan/state)을 유지한다.
+	zone := resp.Zone
+	if zone == "" {
+		zone = state.Zone.ValueString()
+	}
+	// Import 시에는 기존 state 가 없어 위 값도 비어 있다.
+	// Reallocate 는 서버를 OS 디스크(boot volume)의 zone 에 배치하므로 그 zone 을 쓴다.
+	if zone == "" && bootVolume.Id.ValueString() != "" {
+		volume, err := r.client.GetVolume(ctx, bootVolume.Id.ValueString())
+		if err != nil {
+			return virtualserver.ServerResource{}, fmt.Errorf("read boot volume %s for the zone of server %s: %w",
+				bootVolume.Id.ValueString(), resp.Id, err)
+		}
+		zone = volume.Zone
 	}
 
 	return virtualserver.ServerResource{
@@ -1184,7 +1210,7 @@ func (r *virtualServerServerResource) MapGetResponseToState(ctx context.Context,
 		VpcId:                 virtualserverutil.ToNullableStringValue(resp.VpcId.Get()),
 		PartitionNumber:       virtualserverutil.ToNullableInt32Value(resp.PartitionNumber.Get()),
 		Tags:                  tagsMap,
-		Zone:                  types.StringValue(resp.Zone),
+		Zone:                  types.StringValue(zone),
 	}, nil
 }
 
@@ -1283,7 +1309,7 @@ func (r *virtualServerServerResource) handlerUpdateServerType(ctx context.Contex
 		return err
 	}
 
-	getFunc := func(id string) (*scpvirtualserver.ServerShowResponseV1Dot5, error) {
+	getFunc := func(id string) (*scpvirtualserver.ServerShowResponseV1Dot6, error) {
 		return r.client.GetServer(ctx, id)
 	}
 
@@ -1683,6 +1709,9 @@ func (r *virtualServerServerResource) getStateTransitions() map[string]map[strin
 	// State Transition Map
 	addState("SHUTOFF", "ACTIVE", r.client.StartServer)
 	addState("ACTIVE", "SHUTOFF", r.client.StopServer)
+	addState("ACTIVE", "DEALLOCATED", r.client.DeallocateServer)
+	addState("SHUTOFF", "DEALLOCATED", r.client.DeallocateServer)
+	addState("DEALLOCATED", "ACTIVE", r.client.ReallocateServer)
 
 	return transitions
 }
@@ -1700,19 +1729,36 @@ func (r *virtualServerServerResource) handlerUpdateServerState(ctx context.Conte
 		return nil
 	}
 
-	err := r.getStateTransitions()[currentState][desiredState](ctx, plan.Id.ValueString())
-	if err != nil {
-		return err
+	transition := r.getStateTransitions()[currentState][desiredState]
+	if transition == nil {
+		return fmt.Errorf("unsupported state transition from %s to %s", currentState, desiredState)
 	}
 
-	getFunc := func(id string) (*scpvirtualserver.ServerShowResponseV1Dot5, error) {
+	var operation string
+	switch {
+	case desiredState == ServerStateDeallocated:
+		operation = "deallocate"
+	case currentState == ServerStateDeallocated && desiredState == ServerStateActive:
+		operation = "reallocate"
+	case currentState == ServerStateShutoff && desiredState == ServerStateActive:
+		operation = "start"
+	case currentState == ServerStateActive && desiredState == ServerStateShutoff:
+		operation = "stop"
+	}
+
+	err := transition(ctx, plan.Id.ValueString())
+	if err != nil {
+		return fmt.Errorf("%s server %s: %w", operation, plan.Id.ValueString(), err)
+	}
+
+	getFunc := func(id string) (*scpvirtualserver.ServerShowResponseV1Dot6, error) {
 		return r.client.GetServer(ctx, id)
 	}
 
 	_, err = virtualserverutil.AsyncRequestPollingWithState(ctx, plan.Id.ValueString(), 1000, 3*time.Second,
 		"State", desiredState, "ERROR", getFunc)
 	if err != nil {
-		return err
+		return fmt.Errorf("%s server %s: %w", operation, plan.Id.ValueString(), err)
 	}
 
 	return nil
@@ -1747,7 +1793,7 @@ func (r *virtualServerServerResource) AsyncPollingServerDeleted(ctx context.Cont
 	return fmt.Errorf("max attempts reached (%d)", maxAttempts)
 }
 
-func (r *virtualServerServerResource) resolveServerServiceInfoFromResponse(response *scpvirtualserver.ServerShowResponseV1Dot5) (serviceName, resourceType string) {
+func (r *virtualServerServerResource) resolveServerServiceInfoFromResponse(response *scpvirtualserver.ServerShowResponseV1Dot6) (serviceName, resourceType string) {
 	if response.ProductOffering.Get().Ptr() != nil &&
 		(*response.ProductOffering.Get().Ptr() == ProductOfferingGpuServer || *response.ProductOffering.Get().Ptr() == ProductOfferingK8sGpuServer) {
 		return ServiceNameGpuServer, ResourceTypeGpuServer
@@ -1798,7 +1844,7 @@ func (r *virtualServerServerResource) Create(ctx context.Context, req resource.C
 		return
 	}
 
-	getFunc := func(id string) (*scpvirtualserver.ServerShowResponseV1Dot5, error) {
+	getFunc := func(id string) (*scpvirtualserver.ServerShowResponseV1Dot6, error) {
 		return r.client.GetServer(ctx, id)
 	}
 
@@ -1920,10 +1966,6 @@ func (r *virtualServerServerResource) Update(ctx context.Context, req resource.U
 			Fields:  []string{"Tags"},
 			Handler: r.handlerUpdateTag,
 		},
-		{
-			Fields:  []string{"State"},
-			Handler: r.handlerUpdateServerState,
-		},
 	}
 
 	var plan virtualserver.ServerResource
@@ -1949,6 +1991,24 @@ func (r *virtualServerServerResource) Update(ctx context.Context, req resource.U
 		return
 	}
 
+	if virtualserverutil.IsOverlapFields([]string{"State"}, changeFields) {
+		if state.State.ValueString() == ServerStateDeallocated && plan.State.ValueString() == ServerStateActive {
+			// Reallocate: run right after Unlock, before any other update.
+			handlers = append([]*virtualserver.UpdateHandler{
+				{
+					Fields:  []string{"State"},
+					Handler: r.handlerUpdateServerState,
+				},
+			}, handlers...)
+		} else {
+			// Deallocate and other transitions (ACTIVE <-> SHUTOFF): run after all other updates, right before Lock.
+			handlers = append(handlers, &virtualserver.UpdateHandler{
+				Fields:  []string{"State"},
+				Handler: r.handlerUpdateServerState,
+			})
+		}
+	}
+
 	if virtualserverutil.IsOverlapFields([]string{"Lock"}, changeFields) {
 		if plan.Lock.ValueBool() {
 			handlers = append(handlers, &virtualserver.UpdateHandler{
@@ -1968,9 +2028,13 @@ func (r *virtualServerServerResource) Update(ctx context.Context, req resource.U
 	for _, h := range handlers {
 		if virtualserverutil.IsOverlapFields(h.Fields, changeFields) {
 			if err := h.Handler(ctx, req, resp); err != nil {
+				msg := "Could not update server: " + err.Error()
+				if detail := client.GetCodeDetailFromError(err); detail != "" && !strings.HasPrefix(detail, "Unknown error") {
+					msg += "\nReason: " + detail
+				}
 				resp.Diagnostics.AddError(
 					"Error Updating Server",
-					"Could not update server, unexpected error: "+err.Error(),
+					msg,
 				)
 				return
 			}
@@ -2070,8 +2134,8 @@ func (r *virtualServerServerResource) ModifyPlan(ctx context.Context, req resour
 				"Invalid Server State",
 				"Server state must be '"+ServerStateActive+"' during creation.\n"+
 					"State: "+plan.State.ValueString()+"\n"+
-					"To end up with a '"+ServerStateShutoff+"' server, create it as '"+
-					ServerStateActive+"' first and then change the state.",
+					"To end up with a '"+ServerStateShutoff+"' or '"+ServerStateDeallocated+"' server, "+
+					"create it as '"+ServerStateActive+"' first and then change the state.",
 			)
 		}
 		return
@@ -2083,8 +2147,34 @@ func (r *virtualServerServerResource) ModifyPlan(ctx context.Context, req resour
 		return
 	}
 
-	immutableFields := []string{"ImageId", "KeypairName", "Metadata", "ProductCategory", "ProductOffering", "UserData", "ServerGroupId", "Zone"}
+	// DEALLOCATED is only available for GPU Server family.
+	if !plan.State.IsNull() && !plan.State.IsUnknown() &&
+		plan.State.ValueString() == ServerStateDeallocated {
+		productOffering := plan.ProductOffering.ValueString()
+		if productOffering != ProductOfferingGpuServer && productOffering != ProductOfferingK8sGpuServer {
+			resp.Diagnostics.AddError(
+				"Invalid Server State",
+				"Server state '"+ServerStateDeallocated+"' is only allowed for GPU Server "+
+					"(product_offering = '"+ProductOfferingGpuServer+"' or '"+ProductOfferingK8sGpuServer+"').\n"+
+					"Product offering: "+productOffering,
+			)
+			return
+		}
+	}
 
+	// From DEALLOCATED the server can only be reallocated to ACTIVE, never stopped.
+	if state.State.ValueString() == ServerStateDeallocated &&
+		!plan.State.IsNull() && !plan.State.IsUnknown() &&
+		plan.State.ValueString() == ServerStateShutoff {
+		resp.Diagnostics.AddError(
+			"Invalid Server State",
+			"Server state cannot be changed from '"+ServerStateDeallocated+"' to '"+ServerStateShutoff+"'.\n"+
+				"Change the state to '"+ServerStateActive+"' first (reallocate) and then to '"+ServerStateShutoff+"'.",
+		)
+		return
+	}
+
+	immutableFields := []string{"ImageId", "KeypairName", "Metadata", "ProductCategory", "ProductOffering", "UserData", "ServerGroupId", "Zone"}
 	changeFields, err := virtualserverutil.GetChangedFields(plan, state, immutableFields)
 	if err != nil {
 		return

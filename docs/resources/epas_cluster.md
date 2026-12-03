@@ -23,6 +23,7 @@ resource "samsungcloudplatformv2_epas_cluster" "cluster" {
   init_config_option      = var.init_config_option
   instance_groups         = var.instance_groups
   instance_name_prefix    = var.instance_name_prefix
+  local_subnet_id         = var.local_subnet_id
   name                    = var.name
   subnet_id               = var.subnet_id
   tags                    = var.tags
@@ -41,7 +42,7 @@ output "cluster_output" {
 
 variable "allowable_ip_addresses" {
   type    = set(string)
-  default = ["192.168.10.1/32"]
+  default = ["192.168.1.1/32"]
 }
 
 variable "dbaas_engine_version_id" {
@@ -51,7 +52,7 @@ variable "dbaas_engine_version_id" {
 
 variable "ha_enabled" {
   type    = bool
-  default = false
+  default = true
 }
 
 variable "nat_enabled" {
@@ -83,9 +84,9 @@ variable "init_config_option" {
     }
     database_encoding      = "UTF-8"
     database_locale        = "C"
-    database_name          = "terra"
+    database_name          = "phuonghnc"
     database_port          = 2866
-    database_user_name     = "terraformtest"
+    database_user_name     = "phuonghnc"
     database_user_password = "ENTER YOUR RESOURCE'S DATABASE_USER_PASSWORD"
   }
 }
@@ -95,12 +96,18 @@ variable "instance_groups" {
     role_type        = string
     server_type_name = string
     block_storage_groups = list(object({
-      role_type   = string
-      volume_type = string
-      size_gb     = number
+      role_type      = string
+      volume_type    = string
+      size_gb        = number
+      max_iops       = optional(number)
+      max_throughput = optional(number)
     }))
     instances = list(object({
-      role_type = string
+      role_type          = string
+      zone_name          = optional(string)
+      local_ip_address   = optional(string)
+      service_ip_address = optional(string)
+      public_ip_id       = optional(string)
     }))
   }))
   default = [{
@@ -109,26 +116,37 @@ variable "instance_groups" {
       size_gb     = 104
       volume_type = "SSD"
       }, {
-      role_type   = "DATA"
-      size_gb     = 16
-      volume_type = "SSD"
+      max_iops       = 5000
+      max_throughput = 500
+      role_type      = "DATA"
+      size_gb        = 16
+      volume_type    = "SSD_Provisioned"
     }]
     instances = [{
       role_type = "ACTIVE"
+      zone_name = "kr-west1-y"
+      }, {
+      role_type = "STANDBY"
+      zone_name = "kr-west1-y"
     }]
-    role_type        = "ACTIVE"
+    role_type        = "ACTIVE_STANDBY"
     server_type_name = "db1v2m4"
   }]
 }
 
+variable "local_subnet_id" {
+  type    = string
+  default = "ENTER YOUR RESOURCE'S LOCAL_SUBNET_ID"
+}
+
 variable "instance_name_prefix" {
   type    = string
-  default = "terratesta"
+  default = "phuonghnc"
 }
 
 variable "name" {
   type    = string
-  default = "terratesta"
+  default = "phuonghnc"
 }
 
 variable "subnet_id" {
@@ -173,11 +191,8 @@ variable "service_state" {
 }
 
 variable "tags" {
-  type = map(string)
-  default = {
-    key  = "value"
-    key2 = "value2"
-  }
+  type    = map(string)
+  default = {}
 }
 
 variable "service_watch_log_collection" {
@@ -221,6 +236,8 @@ variable "service_watch_log_collection" {
 
 ### Optional
 
+- `local_subnet_id` (String) Local subnet ID. Required when ha_enabled is true. Must be a LOCAL type Public Zone Subnet in the same VPC as subnet_id.
+  - example: YOUR RESOURCE'S LOCAL_SUBNET_ID
 - `origin_cluster_id` (String) Origin cluster ID to create this cluster from (restore/replica)
   - example: YOUR RESOURCE'S ORIGIN_CLUSTER_ID
 - `service_watch_log_collection` (Boolean) ServiceWatchLogCollection
@@ -323,6 +340,17 @@ Required:
 - `volume_type` (String) Volume type 
   - example: 'SSD'
 
+Optional:
+
+- `max_iops` (Number) Maximum Iops. Required when volume_type is SSD_PROVISIONED.
+  - example: 10000
+  - min: 5000
+  - max: 20000
+- `max_throughput` (Number) Maximum throughput (MB/s). Required when volume_type is SSD_PROVISIONED.
+  - example: 500
+  - min: 250
+  - max: 1000
+
 Read-Only:
 
 - `id` (String) Block storage group ID
@@ -342,10 +370,14 @@ Required:
 
 Optional:
 
+- `local_ip_address` (String) Local IP address. Auto-assigned when omitted. Enter it for every instance or omit it for all of them.
+  - example: 192.168.10.10
 - `public_ip_id` (String) Public IP ID (Required when NatEnabled=True & HaEnabled=False)
   - example: YOUR RESOURCE'S PUBLIC_IP_ID
 - `service_ip_address` (String) User subnet IP address
   - example: 192.168.4.22
+- `zone_name` (String) Zone name. The zone must be available in the region. Omit to use the cluster default zone.
+  - example: kr-west1-a
 
 Read-Only:
 

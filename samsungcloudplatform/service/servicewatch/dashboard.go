@@ -3,19 +3,22 @@ package servicewatch
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/servicewatch"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/servicewatch"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -65,8 +68,13 @@ func (r *serviceWatchDashboardResource) Schema(_ context.Context, _ resource.Sch
 				Description: "Dashboard name.\n" +
 					" - example : Production-Web-Servers\n" +
 					" - minLength: 3\n" +
-					" - maxLength: 512\n",
-				Optional:      true,
+					" - maxLength: 40\n" +
+					" - allowed characters: English letters, numbers, underscores, and hyphens\n",
+				Required: true,
+				Validators: []validator.String{
+					stringvalidator.RegexMatches(regexp.MustCompile(`^[a-zA-Z0-9_-]{3,40}$`),
+						"must be 3 to 40 characters and contain only English letters, numbers, underscores, and hyphens"),
+				},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			}, common.ToSnakeCase("Type"): schema.StringAttribute{
 				Description: "Dashboard type.\n" +
@@ -176,6 +184,14 @@ func (r *serviceWatchDashboardResource) Schema(_ context.Context, _ resource.Sch
 									Required: true,
 									NestedObject: schema.NestedAttributeObject{
 										Attributes: map[string]schema.Attribute{
+											common.ToSnakeCase("AccountName"): schema.StringAttribute{
+												Description: "Source account name; null for current-account metrics or when the name is unavailable.",
+												Computed:    true,
+											},
+											common.ToSnakeCase("Available"): schema.BoolAttribute{
+												Description: "False when a cross-account metric is unavailable; may be null when available or not applicable.",
+												Computed:    true,
+											},
 											common.ToSnakeCase("Name"): schema.StringAttribute{
 												Description: "Metric name.\n" +
 													" - example : CPUUtilization\n",
@@ -218,12 +234,16 @@ func (r *serviceWatchDashboardResource) Schema(_ context.Context, _ resource.Sch
 											common.ToSnakeCase("Period"): schema.Int32Attribute{
 												Description: "Query period (seconds).\n" +
 													" - example : 300\n",
-												Optional: true,
+												Required: true,
 											},
 											common.ToSnakeCase("StatisticType"): schema.StringAttribute{
 												Description: "Statistical function.\n" +
 													" - example : AVG\n",
-												Optional: true,
+												Required: true,
+											},
+											common.ToSnakeCase("SourceAccountId"): schema.StringAttribute{
+												Description: "Source account ID for a cross-account metric.",
+												Optional:    true,
 											},
 										},
 									},
@@ -281,14 +301,10 @@ func (r *serviceWatchDashboardResource) Create(ctx context.Context, req resource
 	}
 
 	// convert widget list response
-	widgetResponses, ok := dashboard.GetWidgetsOk()
-	var widgets types.List
-	if ok && widgetResponses != nil {
-		widgets, diags = convertWidget(ctx, widgetResponses)
-		if diags.HasError() {
-			resp.Diagnostics.Append(diags...)
-			return
-		}
+	widgets, diags := convertWidget(ctx, dashboard.GetWidgets())
+	if diags.HasError() {
+		resp.Diagnostics.Append(diags...)
+		return
 	}
 
 	// Map response body to schema and populate Computed attribute values
@@ -302,7 +318,7 @@ func (r *serviceWatchDashboardResource) Create(ctx context.Context, req resource
 	plan.CreatedBy = types.StringValue(dashboard.GetCreatedBy())
 	plan.ModifiedBy = nullableStringTypes(dashboard.GetModifiedByOk())
 	plan.NamespaceCode = types.StringNull()
-	plan.Widgets = widgets
+	plan.Widgets = retainEmptyWidgetConfiguration(plan.Widgets, widgets)
 
 	plan.LastUpdated = types.StringValue(time.Now().Format(time.RFC850))
 
@@ -325,7 +341,7 @@ func (r *serviceWatchDashboardResource) Read(ctx context.Context, req resource.R
 	}
 
 	// Get refreshed value from Dashboard
-	dashboard, err := r.client.GetDashboard(ctx, state.Id.ValueString())
+	dashboard, err := r.client.GetDashboard(ctx, state.Id.ValueString(), "")
 	if err != nil {
 		if strings.Contains(err.Error(), "404") {
 			resp.State.RemoveResource(ctx)
@@ -340,14 +356,10 @@ func (r *serviceWatchDashboardResource) Read(ctx context.Context, req resource.R
 	}
 
 	// convert widget list response
-	widgetResponses, ok := dashboard.GetWidgetsOk()
-	var widgets types.List
-	if ok && widgetResponses != nil {
-		widgets, diags = convertWidget(ctx, widgetResponses)
-		if diags.HasError() {
-			resp.Diagnostics.Append(diags...)
-			return
-		}
+	widgets, diags := convertWidget(ctx, dashboard.GetWidgets())
+	if diags.HasError() {
+		resp.Diagnostics.Append(diags...)
+		return
 	}
 
 	// update state
@@ -361,7 +373,7 @@ func (r *serviceWatchDashboardResource) Read(ctx context.Context, req resource.R
 	state.CreatedBy = types.StringValue(dashboard.GetCreatedBy())
 	state.ModifiedBy = nullableStringTypes(dashboard.GetModifiedByOk())
 	state.NamespaceCode = nullableStringTypes(dashboard.GetNamespaceCodeOk())
-	state.Widgets = widgets
+	state.Widgets = retainEmptyWidgetConfiguration(state.Widgets, widgets)
 
 	state.LastUpdated = types.StringValue(time.Now().Format(time.RFC850))
 
@@ -411,7 +423,7 @@ func (r *serviceWatchDashboardResource) Update(ctx context.Context, req resource
 	}
 
 	// Fetch updated items from GetDashboard as UpdateDashboard items are not populated.
-	dashboard, err := r.client.GetDashboard(ctx, state.Id.ValueString())
+	dashboard, err := r.client.GetDashboard(ctx, state.Id.ValueString(), "")
 	if err != nil {
 		detail := client.GetDetailFromError(err)
 		resp.Diagnostics.AddError(
@@ -422,14 +434,10 @@ func (r *serviceWatchDashboardResource) Update(ctx context.Context, req resource
 	}
 
 	// convert widget list response
-	widgetResponses, ok := dashboard.GetWidgetsOk()
-	var widgets types.List
-	if ok && widgetResponses != nil {
-		widgets, diags = convertWidget(ctx, widgetResponses)
-		if diags.HasError() {
-			resp.Diagnostics.Append(diags...)
-			return
-		}
+	widgets, diags := convertWidget(ctx, dashboard.GetWidgets())
+	if diags.HasError() {
+		resp.Diagnostics.Append(diags...)
+		return
 	}
 
 	// update state
@@ -443,7 +451,7 @@ func (r *serviceWatchDashboardResource) Update(ctx context.Context, req resource
 	state.CreatedBy = types.StringValue(dashboard.GetCreatedBy())
 	state.ModifiedBy = nullableStringTypes(dashboard.GetModifiedByOk())
 	state.NamespaceCode = nullableStringTypes(dashboard.GetNamespaceCodeOk())
-	state.Widgets = widgets
+	state.Widgets = retainEmptyWidgetConfiguration(state.Widgets, widgets)
 	state.LastUpdated = types.StringValue(time.Now().Format(time.RFC850))
 
 	diags = resp.State.Set(ctx, state)
@@ -451,6 +459,16 @@ func (r *serviceWatchDashboardResource) Update(ctx context.Context, req resource
 	if resp.Diagnostics.HasError() {
 		return
 	}
+}
+
+// Preserve whether an empty widget list was omitted or explicitly configured.
+func retainEmptyWidgetConfiguration(configured, result types.List) types.List {
+	if !configured.IsUnknown() && !result.IsUnknown() &&
+		(configured.IsNull() || len(configured.Elements()) == 0) &&
+		(result.IsNull() || len(result.Elements()) == 0) {
+		return configured
+	}
+	return result
 }
 
 // Delete deletes the resource and removes the Terraform state on success.

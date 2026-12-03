@@ -5,7 +5,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/ske"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/ske"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 )
 
@@ -43,7 +43,7 @@ func assertClassified(t *testing.T, fields []string, keep map[string]bool, volat
 		exists[f] = true
 		switch count[f] {
 		case 0:
-			t.Errorf("nested field %q is not classified: add it to the keep map or the volatile list", f)
+			t.Errorf("nested field %q is not classified: add it to the keep map (or the volatile list in this file)", f)
 		case 2:
 			t.Errorf("nested field %q is in both the keep map and the volatile list", f)
 		}
@@ -54,6 +54,18 @@ func assertClassified(t *testing.T, fields []string, keep map[string]bool, volat
 		}
 	}
 }
+
+// Nested fields an update can change, left unknown by ModifyPlan on purpose. A nested
+// field must be either here or in the keep map of the resource, so that a new field
+// cannot be left unclassified by mistake.
+var (
+	clusterNestedVolatile = []string{
+		"status", "node_count", "max_node_count", "modified_at", "modified_by",
+		"private_endpoint_url", "private_kubeconfig_download_yn", "public_endpoint_url", "public_kubeconfig_download_yn",
+		"deletion_protected_nodepools",
+	}
+	nodepoolNestedVolatile = []string{"status", "current_node_count", "modified_at", "modified_by"}
+)
 
 func TestClusterNestedFieldsClassified(t *testing.T) {
 	fields := nestedAttributeNames(t, ClusterResourceSchema(), "cluster")
@@ -71,6 +83,7 @@ func TestNodepoolNestedFieldsClassified(t *testing.T) {
 var nodepoolUpdatableAttributes = []string{
 	"kubernetes_version", "labels", "taints", "linked_resources", "preferred_ips",
 	"is_auto_recovery", "is_auto_scale", "desired_node_count", "min_node_count", "max_node_count",
+	"deletion_protection_enabled",
 }
 
 // nodepoolUncheckedAttributes are configurable but intentionally not checked for changes.
@@ -111,7 +124,7 @@ func TestNodepoolRootAttributesClassified(t *testing.T) {
 // TestNodepoolPlanAttributesPaths checks that every path read by ModifyPlan exists in the schema.
 func TestNodepoolPlanAttributesPaths(t *testing.T) {
 	state := nodepoolState(t)
-	plan, config := nodepoolUpdate(state, func(*ske.NodepoolResource) {})
+	plan, config := nodepoolUpdate(state, nil)
 	req := modifyPlanRequest(t, nodepoolSchema(), state, plan, config)
 	if _, diags := getNodepoolPlanAttributes(context.Background(), req.Plan.GetAttribute); diags.HasError() {
 		t.Fatalf("getNodepoolPlanAttributes: %v", diags)

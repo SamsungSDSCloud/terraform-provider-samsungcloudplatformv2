@@ -3,10 +3,10 @@ package filestorage
 import (
 	"context"
 	"fmt"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/filestorage"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/filestorage"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -60,20 +60,18 @@ func (d *fileStorageVolumeDataSources) Schema(_ context.Context, _ datasource.Sc
 				Optional: true,
 			},
 			common.ToSnakeCase("Name"): schema.StringAttribute{
-				Description: "Volume Name \n" +
+				Description: "Volume Name to search for. Partial, case-sensitive match against the actual volume name on the server, " +
+					"which includes the suffix appended by the server (see `name_uuid` of the volume resource). \n" +
 					"  - example : 'my_volume' \n" +
-					"  - maxLength: 21  \n" +
-					"  - minLength: 3  \n" +
-					"  - pattern: `^[a-z]([a-z0-9_]){2,20}$` \n",
+					"  - minLength: 1  \n",
 				Optional: true,
 				Validators: []validator.String{
-					stringvalidator.LengthBetween(1, 21),
+					stringvalidator.LengthAtLeast(1),
 				},
 			},
 			common.ToSnakeCase("TypeName"): schema.StringAttribute{
-				Description: "The storage tier type for filtering volumes. Valid values: HDD (standard HDD), SSD (solid-state drive), HighPerformanceSSD (high-performance SSD), SSD_SAP_S (SAP standard), SSD_SAP_E (SAP enterprise). \n" +
-					"  - example: 'HDD' \n" +
-					"  - pattern: `^(HDD|SSD|HighPerformanceSSD|SSD_SAP_S|SSD_SAP_E)$` \n",
+				Description: "The storage tier type for filtering volumes, e.g. HDD (standard HDD), SSD (solid-state drive), HighPerformanceSSD (high-performance SSD), SSD_SAP_S (SAP standard), SSD_SAP_E (SAP enterprise). Available values depend on the environment and product. \n" +
+					"  - example: 'HDD' \n",
 				Optional: true,
 			},
 			common.ToSnakeCase("Ids"): schema.ListAttribute{

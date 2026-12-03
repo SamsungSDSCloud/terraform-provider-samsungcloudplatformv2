@@ -7,12 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/servicewatch"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	servicewatch2 "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/servicewatch/1.5"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/servicewatch"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	servicewatch2 "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/servicewatch/1.6"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -74,8 +73,7 @@ func (r *serviceWatchAlertResource) Schema(_ context.Context, _ resource.SchemaR
 					" - example : Alert Test\n" +
 					" - minLength: 3\n" +
 					" - maxLength: 100\n",
-				Required:      true,
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				Required: true,
 				Validators: []validator.String{
 					stringvalidator.LengthBetween(3, 100),
 				},
@@ -232,7 +230,7 @@ func (r *serviceWatchAlertResource) Schema(_ context.Context, _ resource.SchemaR
 					stringvalidator.OneOf(RecipientTypeUser, RecipientTypeGroup),
 				},
 			},
-			common.ToSnakeCase("Tags"): tag.ResourceSchema(),
+			common.ToSnakeCase("Tags"): createOnlyTagsSchema("alert"),
 			common.ToSnakeCase("Timestamp"): schema.StringAttribute{
 				Description: "The timestamp when the alert was triggered, in ISO 8601 format.\n" +
 					" - example : 2024-05-17T00:23:17Z\n",
@@ -670,6 +668,7 @@ func needsUpdate(plan, state servicewatch.AlertResource) bool {
 func convertUpdateModel(model servicewatch.AlertResource) servicewatch.AlertUpdateModel {
 
 	return servicewatch.AlertUpdateModel{
+		Name:              model.Name,
 		Level:             model.Level,
 		NamespaceId:       model.NamespaceId,
 		MetricId:          model.MetricId,

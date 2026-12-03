@@ -2,29 +2,29 @@ package baremetal
 
 import (
 	"context"
+	"maps"
 	"math"
 	"net/http"
+	"slices"
 
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpbaremetal1d2 "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/baremetal/1.2"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpbaremetal1d3 "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/baremetal/1.3"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 type Client struct {
 	Config    *scpsdk.Configuration
-	sdkClient *scpbaremetal1d2.APIClient
+	sdkClient *scpbaremetal1d3.APIClient
 }
 
 func NewClient(config *scpsdk.Configuration) *Client {
 	return &Client{
 		Config:    config,
-		sdkClient: scpbaremetal1d2.NewAPIClient(config),
+		sdkClient: scpbaremetal1d3.NewAPIClient(config),
 	}
 }
 
-func (client *Client) GetBaremetalList(ip types.String, serverName types.String, state types.String, vpcId types.String) (*scpbaremetal1d2.BaremetalListResponseV1Dot2, error) {
-	ctx := context.Background()
-
+func (client *Client) GetBaremetalList(ctx context.Context, ip types.String, serverName types.String, state types.String, vpcId types.String) (*scpbaremetal1d3.BaremetalListResponseV1Dot2, error) {
 	req := client.sdkClient.BaremetalV1BaremetalsAPIsAPI.ListBaremetals(ctx)
 	req = req.Size(math.MaxInt32)
 
@@ -45,69 +45,120 @@ func (client *Client) GetBaremetalList(ip types.String, serverName types.String,
 	return resp, err
 }
 
-func (client *Client) GetBaremetal(ctx context.Context, baremetalId string) (*scpbaremetal1d2.BaremetalShowResponseV1Dot2, *http.Response, error) {
+func (client *Client) GetBaremetal(ctx context.Context, baremetalId string) (*scpbaremetal1d3.BaremetalShowResponseV1Dot3, *http.Response, error) {
 	req := client.sdkClient.BaremetalV1BaremetalsAPIsAPI.ShowBaremetal(ctx, baremetalId)
 
 	resp, httpResponse, err := req.Execute()
 	return resp, httpResponse, err
 }
 
-func (client *Client) CreateBaremetal(ctx context.Context, request BaremetalResource, draft BaremetalResource) (*scpbaremetal1d2.AsyncResponse, error) {
+func (client *Client) CreateBaremetal(ctx context.Context, request BaremetalResource, draft BaremetalResource) (*scpbaremetal1d3.AsyncResponse, error) {
 	req := client.sdkClient.BaremetalV1BaremetalsAPIsAPI.CreateBaremetals(ctx)
 
-	tags := make([]scpbaremetal1d2.TagRequest, 0)
+	tags := make([]scpbaremetal1d3.TagRequest, 0)
 	for k, v := range request.Tags.Elements() {
-		tag := scpbaremetal1d2.TagRequest{}
+		tag := scpbaremetal1d3.TagRequest{}
 
 		tag.Key = k
 
-		if v != nil {
-			value := scpbaremetal1d2.NullableString{}
-			value.Set(v.(types.String).ValueStringPointer())
+		if tagValue, ok := v.(types.String); ok {
+			value := scpbaremetal1d3.NullableString{}
+			value.Set(tagValue.ValueStringPointer())
 			tag.Value = value
 		}
 		tags = append(tags, tag)
 	}
 
-	initScript := scpbaremetal1d2.NullableString{}
+	initScript := scpbaremetal1d3.NullableString{}
 	initScript.Set(request.InitScript.ValueStringPointer())
 
-	placementGroupName := scpbaremetal1d2.NullableString{}
+	placementGroupName := scpbaremetal1d3.NullableString{}
 	placementGroupName.Set(request.PlacementGroupName.ValueStringPointer())
 
-	var requestServerDetails []ServerDetails
-	serverDetails := make([]scpbaremetal1d2.ServerDetailsRequestV1Dot2, 0)
+	var requestSubnets map[string]string
+	request.Subnets.ElementsAs(ctx, &requestSubnets, false)
 
-	request.ServerDetails.ElementsAs(ctx, &requestServerDetails, false)
-
-	for _, requestServerDetail := range requestServerDetails {
-		localSubnetId := scpbaremetal1d2.NullableString{}
-		localSubnetId.Set(requestServerDetail.BareMetalLocalSubnetId.ValueStringPointer())
-
-		localSubnetIp := scpbaremetal1d2.NullableString{}
-		localSubnetIp.Set(requestServerDetail.BareMetalLocalSubnetIpAddress.ValueStringPointer())
-
-		ipAddress := scpbaremetal1d2.NullableString{}
-		ipAddress.Set(requestServerDetail.IpAddress.ValueStringPointer())
-
-		publicIpAddressId := scpbaremetal1d2.NullableString{}
-		publicIpAddressId.Set(requestServerDetail.PublicIpAddressId.ValueStringPointer())
-
-		serverDetail := scpbaremetal1d2.ServerDetailsRequestV1Dot2{
-			BareMetalLocalSubnetId:        localSubnetId,
-			BareMetalLocalSubnetIpAddress: localSubnetIp,
-			BareMetalServerName:           requestServerDetail.BareMetalServerName.ValueString(),
-			IpAddress:                     ipAddress,
-			NatEnabled:                    requestServerDetail.NatEnabled.ValueBool(),
-			PublicIpAddressId:             publicIpAddressId,
-			ServerTypeId:                  requestServerDetail.ServerTypeId.ValueString(),
-			Zone:                          requestServerDetail.Zone.ValueString(),
-		}
-
-		serverDetails = append(serverDetails, serverDetail)
+	subnets := make([]scpbaremetal1d3.SubnetRequest, 0)
+	for _, role := range slices.Sorted(maps.Keys(requestSubnets)) {
+		subnets = append(subnets, scpbaremetal1d3.SubnetRequest{
+			SubnetId:       requestSubnets[role],
+			SubnetRoleType: scpbaremetal1d3.SubnetRoleTypeEnum(role),
+		})
 	}
 
-	req = req.BaremetalCreateRequestV1Dot2(scpbaremetal1d2.BaremetalCreateRequestV1Dot2{
+	var requestServerDetails map[string]ServerDetails
+	request.ServerDetails.ElementsAs(ctx, &requestServerDetails, false)
+
+	serverDetails := make([]scpbaremetal1d3.ServerDetailsRequestV1Dot3, 0)
+	for _, serverName := range slices.Sorted(maps.Keys(requestServerDetails)) {
+		requestServerDetail := requestServerDetails[serverName]
+
+		var requestSubnetIps map[string]SubnetIp
+		requestServerDetail.SubnetIps.ElementsAs(ctx, &requestSubnetIps, false)
+
+		subnetIps := make([]scpbaremetal1d3.SubnetIpRequest, 0)
+		for _, role := range slices.Sorted(maps.Keys(requestSubnetIps)) {
+			requestSubnetIp := requestSubnetIps[role]
+
+			ipAddress := scpbaremetal1d3.NullableString{}
+			if requestSubnetIp.IpAddress.ValueString() != "" {
+				ipAddress.Set(requestSubnetIp.IpAddress.ValueStringPointer())
+			}
+
+			// NAT fields are allowed only for the srv-v subnet role (the API rejects them, even false, for other roles)
+			var natEnabled *bool
+			publicIpAddressId := scpbaremetal1d3.NullableString{}
+			if role == string(scpbaremetal1d3.SUBNETROLETYPEENUM_SRV_V) {
+				natEnabled = requestSubnetIp.NatEnabled.ValueBoolPointer()
+				if requestSubnetIp.PublicIpAddressId.ValueString() != "" {
+					publicIpAddressId.Set(requestSubnetIp.PublicIpAddressId.ValueStringPointer())
+				}
+			}
+
+			subnetIps = append(subnetIps, scpbaremetal1d3.SubnetIpRequest{
+				IpAddress:         ipAddress,
+				NatEnabled:        natEnabled,
+				PublicIpAddressId: publicIpAddressId,
+				SubnetRoleType:    scpbaremetal1d3.SubnetRoleTypeEnum(role),
+			})
+		}
+
+		localDiskType := scpbaremetal1d3.NullableString{}
+		if !requestServerDetail.LocalDiskType.IsNull() && !requestServerDetail.LocalDiskType.IsUnknown() {
+			localDiskType.Set(requestServerDetail.LocalDiskType.ValueStringPointer())
+		}
+
+		var requestLocalDiskPartitions []LocalDiskPartition
+		requestServerDetail.LocalDiskPartitions.ElementsAs(ctx, &requestLocalDiskPartitions, false)
+
+		localDiskPartitions := make([]scpbaremetal1d3.LocalDiskPartitionsRequest, 0)
+		for _, requestLocalDiskPartition := range requestLocalDiskPartitions {
+			partitionName := scpbaremetal1d3.NullableString{}
+			if !requestLocalDiskPartition.PartitionName.IsNull() && !requestLocalDiskPartition.PartitionName.IsUnknown() {
+				partitionName.Set(requestLocalDiskPartition.PartitionName.ValueStringPointer())
+			}
+
+			localDiskPartitions = append(localDiskPartitions, scpbaremetal1d3.LocalDiskPartitionsRequest{
+				MountPoint:    requestLocalDiskPartition.MountPoint.ValueString(),
+				PartitionName: partitionName,
+				PartitionSize: requestLocalDiskPartition.PartitionSize.ValueInt32(),
+				PartitionType: requestLocalDiskPartition.PartitionType.ValueString(),
+			})
+		}
+
+		serverDetails = append(serverDetails, scpbaremetal1d3.ServerDetailsRequestV1Dot3{
+			BareMetalServerName: serverName,
+			LocalDiskPartitions: localDiskPartitions,
+			LocalDiskType:       localDiskType,
+			ServerTypeId:        requestServerDetail.ServerTypeId.ValueString(),
+			SubnetIps:           subnetIps,
+			Zone:                requestServerDetail.Zone.ValueString(),
+		})
+	}
+
+	serverRole := scpbaremetal1d3.ServerRoleType(request.ServerRole.ValueString())
+
+	req = req.BaremetalCreateRequestV1Dot3(scpbaremetal1d3.BaremetalCreateRequestV1Dot3{
 		ImageId:            request.ImageId.ValueString(),
 		InitScript:         initScript,
 		LockEnabled:        request.LockEnabled.ValueBoolPointer(),
@@ -116,7 +167,8 @@ func (client *Client) CreateBaremetal(ctx context.Context, request BaremetalReso
 		PlacementGroupName: placementGroupName,
 		RegionId:           request.RegionId.ValueString(),
 		ServerDetails:      serverDetails,
-		SubnetId:           request.SubnetId.ValueString(),
+		ServerRole:         &serverRole,
+		Subnets:            subnets,
 		Tags:               tags,
 		UsePlacementGroup:  request.UsePlacementGroup.ValueBoolPointer(),
 		VpcId:              request.VpcId.ValueString(),
@@ -133,13 +185,13 @@ func (client *Client) DeleteBaremetal(ctx context.Context, baremetalIds []string
 	for _, baremetalId := range baremetalIds {
 		baremetalIdList = append(baremetalIdList, baremetalId)
 	}
-	req = req.BaremetalTerminateRequest(scpbaremetal1d2.BaremetalTerminateRequest{BaremetalIdList: baremetalIdList})
+	req = req.BaremetalTerminateRequest(scpbaremetal1d3.BaremetalTerminateRequest{BaremetalIdList: baremetalIdList})
 
 	_, _, err := req.Execute()
 	return err
 }
 
-func (client *Client) GetImageList(ctx context.Context) (*scpbaremetal1d2.ImageListResponse, error) {
+func (client *Client) GetImageList(ctx context.Context) (*scpbaremetal1d3.ImageListResponse, error) {
 	req := client.sdkClient.BaremetalV1BMImageAPIsAPI.ListBaremetalImages(ctx)
 
 	resp, _, err := req.Execute()
@@ -154,7 +206,7 @@ func (client *Client) StopBaremetals(ctx context.Context, baremetalIds []string)
 		baremetalIdList = append(baremetalIdList, baremetalId)
 	}
 
-	req = req.BaremetalsOperationRequest(scpbaremetal1d2.BaremetalsOperationRequest{BareMetalServerIds: baremetalIdList})
+	req = req.BaremetalsOperationRequest(scpbaremetal1d3.BaremetalsOperationRequest{BareMetalServerIds: baremetalIdList})
 
 	_, _, err := req.Execute()
 	return err
@@ -168,7 +220,7 @@ func (client *Client) StartBaremetals(ctx context.Context, baremetalIds []string
 		baremetalIdList = append(baremetalIdList, baremetalId)
 	}
 
-	req = req.BaremetalsOperationRequest(scpbaremetal1d2.BaremetalsOperationRequest{BareMetalServerIds: baremetalIdList})
+	req = req.BaremetalsOperationRequest(scpbaremetal1d3.BaremetalsOperationRequest{BareMetalServerIds: baremetalIdList})
 
 	_, _, err := req.Execute()
 	return err

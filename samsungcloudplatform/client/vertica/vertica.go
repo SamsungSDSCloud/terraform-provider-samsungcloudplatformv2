@@ -3,9 +3,9 @@ package vertica
 import (
 	"context"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	vertica "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/vertica/1.2"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	vertica "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/vertica/1.3"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -101,33 +101,37 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 	}
 
 	// InstanceGroups
-	var convertedInstanceGroups []vertica.VerticaInstanceGroupRequest
+	var convertedInstanceGroups []vertica.VerticaInstanceGroupRequestV1Dot3
 	var igVals []database.InstanceGroup
 	request.InstanceGroups.ElementsAs(ctx, &igVals, false)
 	for _, instanceGroup := range igVals {
-		var convertedBlockStorage []vertica.VerticaBlockStorageGroupRequest
+		var convertedBlockStorage []vertica.VerticaBlockStorageGroupRequestWithQos
 		var bsVals []database.BlockStorageGroup
 		instanceGroup.BlockStorageGroups.ElementsAs(ctx, &bsVals, false)
 		for _, blockStorage := range bsVals {
-			convertedBlockStorage = append(convertedBlockStorage, vertica.VerticaBlockStorageGroupRequest{
-				RoleType:   vertica.OsDataBlockStorageGroupRoleType(blockStorage.RoleType.ValueString()),
-				SizeGb:     blockStorage.SizeGb.ValueInt32(),
-				VolumeType: vertica.VolumeType(blockStorage.VolumeType.ValueString()).Ptr(),
+			convertedBlockStorage = append(convertedBlockStorage, vertica.VerticaBlockStorageGroupRequestWithQos{
+				RoleType:      vertica.OsDataBlockStorageGroupRoleType(blockStorage.RoleType.ValueString()),
+				SizeGb:        blockStorage.SizeGb.ValueInt32(),
+				VolumeType:    vertica.VolumeType(blockStorage.VolumeType.ValueString()).Ptr(),
+				MaxIops:       *vertica.NewNullableInt32(blockStorage.MaxIops.ValueInt32Pointer()),
+				MaxThroughput: *vertica.NewNullableInt32(blockStorage.MaxThroughput.ValueInt32Pointer()),
 			})
 		}
 
-		var convertedInstance []vertica.VerticaInstanceRequest
+		var convertedInstance []vertica.VerticaInstanceRequestV1Dot3
 		var instVals []database.Instance
 		instanceGroup.Instances.ElementsAs(ctx, &instVals, false)
 		for _, instance := range instVals {
-			convertedInstance = append(convertedInstance, vertica.VerticaInstanceRequest{
+			convertedInstance = append(convertedInstance, vertica.VerticaInstanceRequestV1Dot3{
 				RoleType:         vertica.VerticaInstanceRoleType(instance.RoleType.ValueString()),
 				ServiceIpAddress: *vertica.NewNullableString(instance.ServiceIpAddress.ValueStringPointer()),
 				PublicIpId:       *vertica.NewNullableString(instance.PublicIpId.ValueStringPointer()),
+				ZoneName:         *vertica.NewNullableString(instance.ZoneName.ValueStringPointer()),
+				LocalIpAddress:   *vertica.NewNullableString(instance.LocalIpAddress.ValueStringPointer()),
 			})
 		}
 
-		convertedInstanceGroups = append(convertedInstanceGroups, vertica.VerticaInstanceGroupRequest{
+		convertedInstanceGroups = append(convertedInstanceGroups, vertica.VerticaInstanceGroupRequestV1Dot3{
 			BlockStorageGroups: convertedBlockStorage,
 			Instances:          convertedInstance,
 			RoleType:           vertica.VerticaInstanceGroupRoleType(instanceGroup.RoleType.ValueString()),
@@ -160,7 +164,7 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 		TagsObject = append(TagsObject, tagObject)
 	}
 
-	req = req.VerticaClusterCreateRequestV1Dot1(vertica.VerticaClusterCreateRequestV1Dot1{
+	req = req.VerticaClusterCreateRequestV1Dot3(vertica.VerticaClusterCreateRequestV1Dot3{
 		AllowableIpAddresses:      allowableIpAddresses,
 		DbaasEngineVersionId:      request.DbaasEngineVersionId.ValueString(),
 		InitConfigOption:          convertedInitConfigOption,
@@ -169,6 +173,7 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 		Name:                      request.Name.ValueString(),
 		NatEnabled:                *vertica.NewNullableBool(request.NatEnabled.ValueBoolPointer()),
 		SubnetId:                  request.SubnetId.ValueString(),
+		LocalSubnetId:             *vertica.NewNullableString(request.LocalSubnetId.ValueStringPointer()),
 		Timezone:                  request.Timezone.ValueString(),
 		MaintenanceOption:         *vertica.NewNullableMaintenanceOption(convertedMaintenanceOption),
 		Tags:                      TagsObject,
@@ -189,7 +194,7 @@ func (client *Client) CheckMaintenanceOption(maintenanceOption *MaintenanceOptio
 	return !maintenanceOption.UseMaintenanceOption.ValueBool() || (maintenanceOption.StartingDayOfWeek.IsNull() && maintenanceOption.StartingTime.IsNull() && maintenanceOption.PeriodHour.IsNull())
 }
 
-func (client *Client) GetCluster(ctx context.Context, clusterId string) (*vertica.VerticaClusterDetailResponseV1Dot1, int, error) {
+func (client *Client) GetCluster(ctx context.Context, clusterId string) (*vertica.VerticaClusterDetailResponseV1Dot3, int, error) {
 	req := client.sdkClient.VerticaV1VerticaClustersApiAPI.VerticaShowCluster(ctx, clusterId)
 	resp, httpResponse, err := req.Execute()
 	if httpResponse == nil {
@@ -260,27 +265,39 @@ func (client *Client) SetServerType(ctx context.Context, instanceGroupId string,
 	return err
 }
 
-func (client *Client) SetBlockStorageSize(ctx context.Context, blockStorageGroupId string, sizeGb int32) error {
+func (client *Client) SetBlockStorageSize(ctx context.Context, blockStorageGroupId string, sizeGb int32, maxIops int32, maxThroughput int32) error {
 	req := client.sdkClient.VerticaV1VerticaInstancesApiAPI.VerticaSetBlockStorageSize(ctx, blockStorageGroupId)
-	reqState := &vertica.ResizeBlockStorageGroupRequest{SizeGb: sizeGb}
-	req = req.ResizeBlockStorageGroupRequest(*reqState)
+	reqState := &vertica.VerticaResizeBlockStorageGroupRequestV1Dot3{SizeGb: sizeGb}
+	if maxIops != 0 {
+		reqState.MaxIops = *vertica.NewNullableInt32(&maxIops)
+	}
+	if maxThroughput != 0 {
+		reqState.MaxThroughput = *vertica.NewNullableInt32(&maxThroughput)
+	}
+	req = req.VerticaResizeBlockStorageGroupRequestV1Dot3(*reqState)
 	_, _, err := req.Execute()
 	return err
 }
 
-func (client *Client) AddBlockStorages(ctx context.Context, instanceGroupId string, roleType string, sizeGb int32, volumeType string) error {
+func (client *Client) AddBlockStorages(ctx context.Context, instanceGroupId string, roleType string, sizeGb int32, volumeType string, maxIops int32, maxThroughput int32) error {
 	req := client.sdkClient.VerticaV1VerticaInstancesApiAPI.VerticaAddBlockStorages(ctx, instanceGroupId)
-	reqState := &vertica.AddBlockStoragesRequest{
+	reqState := &vertica.VerticaAddBlockStoragesRequestV1Dot3{
 		RoleType:   vertica.ExtraBlockStorageGroupRoleType(roleType),
 		SizeGb:     sizeGb,
 		VolumeType: vertica.VolumeType(volumeType).Ptr(),
 	}
-	req = req.AddBlockStoragesRequest(*reqState)
+	if maxIops != 0 {
+		reqState.MaxIops = *vertica.NewNullableInt32(&maxIops)
+	}
+	if maxThroughput != 0 {
+		reqState.MaxThroughput = *vertica.NewNullableInt32(&maxThroughput)
+	}
+	req = req.VerticaAddBlockStoragesRequestV1Dot3(*reqState)
 	_, _, err := req.Execute()
 	return err
 }
 
-func MapInstanceGroupResponses(sdkResp []vertica.InstanceGroupResponse) []database.InstanceGroupResponse {
+func MapInstanceGroupResponses(sdkResp []vertica.InstanceGroupResponseWithLocalIp) []database.InstanceGroupResponse {
 	if sdkResp == nil {
 		return nil
 	}
@@ -289,23 +306,38 @@ func MapInstanceGroupResponses(sdkResp []vertica.InstanceGroupResponse) []databa
 	for i, ig := range sdkResp {
 		bsGroups := make([]database.BlockStorageGroupResponse, len(ig.BlockStorageGroups))
 		for j, bs := range ig.BlockStorageGroups {
+			var maxIops, maxThroughput int32
+			if v := bs.MaxIops.Get(); v != nil {
+				maxIops = *v
+			}
+			if v := bs.MaxThroughput.Get(); v != nil {
+				maxThroughput = *v
+			}
 			bsGroups[j] = database.BlockStorageGroupResponse{
-				Id:         bs.Id,
-				Name:       bs.Name,
-				RoleType:   string(bs.RoleType),
-				SizeGb:     bs.SizeGb,
-				VolumeType: string(bs.VolumeType),
+				Id:            bs.Id,
+				Name:          bs.Name,
+				RoleType:      string(bs.RoleType),
+				SizeGb:        bs.SizeGb,
+				VolumeType:    string(bs.VolumeType),
+				MaxIops:       maxIops,
+				MaxThroughput: maxThroughput,
 			}
 		}
 
 		instances := make([]database.InstanceResponse, len(ig.Instances))
 		for j, it := range ig.Instances {
-			var pubIP, serviceIP string
+			var pubIP, serviceIP, zoneName, localIP string
 			if it.ServiceIpAddress.Get() != nil {
 				serviceIP = *it.ServiceIpAddress.Get()
 			}
 			if it.PublicIpId.Get() != nil {
 				pubIP = *it.PublicIpId.Get()
+			}
+			if it.Zone.Get() != nil {
+				zoneName = *it.Zone.Get()
+			}
+			if it.LocalIpAddress.Get() != nil {
+				localIP = *it.LocalIpAddress.Get()
 			}
 
 			instances[j] = database.InstanceResponse{
@@ -313,6 +345,8 @@ func MapInstanceGroupResponses(sdkResp []vertica.InstanceGroupResponse) []databa
 				PublicIpId:       pubIP,
 				RoleType:         string(it.RoleType),
 				ServiceIpAddress: serviceIP,
+				ZoneName:         zoneName,
+				LocalIpAddress:   localIP,
 			}
 		}
 
@@ -334,4 +368,28 @@ func (client *Client) GetInstance(ctx context.Context, clusterId string, instanc
 	req := client.sdkClient.VerticaV1VerticaInstancesApiAPI.VerticaShowInstance(ctx, clusterId, instanceName)
 	resp, _, err := req.Execute()
 	return resp, err
+}
+
+// SetMaintenance sets or updates the weekly maintenance window. startHour and
+// startMinute are the HH and mm of the HHMM start time.
+func (client *Client) SetMaintenance(ctx context.Context, clusterId string, startDayOfWeek string, startHour string, startMinute string, termHour string) error {
+	day, err := vertica.NewDayOfWeekFromValue(startDayOfWeek)
+	if err != nil {
+		return err
+	}
+	req := client.sdkClient.VerticaV1VerticaMaintenanceApiAPI.VerticaSetMaintenance(ctx, clusterId)
+	req = req.MaintenanceRequest(vertica.MaintenanceRequest{
+		StartDayOfWeek: *day,
+		StartTime:      startHour,
+		StartMinute:    startMinute,
+		TermHour:       termHour,
+	})
+	_, _, err = req.Execute()
+	return err
+}
+
+// UnsetMaintenance removes the weekly maintenance window.
+func (client *Client) UnsetMaintenance(ctx context.Context, clusterId string) error {
+	_, _, err := client.sdkClient.VerticaV1VerticaMaintenanceApiAPI.VerticaUnsetMaintenance(ctx, clusterId).Execute()
+	return err
 }

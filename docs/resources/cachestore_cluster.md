@@ -40,7 +40,7 @@ output "cluster_output" {
 
 variable "allowable_ip_addresses" {
   type    = set(string)
-  default = ["192.168.10.1/32", "192.168.10.2/32"]
+  default = ["192.168.10.1/32"]
 }
 
 variable "dbaas_engine_version_id" {
@@ -79,12 +79,17 @@ variable "instance_groups" {
     role_type        = string
     server_type_name = string
     block_storage_groups = list(object({
-      role_type   = string
-      volume_type = string
-      size_gb     = number
+      role_type      = string
+      volume_type    = string
+      size_gb        = number
+      max_iops       = optional(number)
+      max_throughput = optional(number)
     }))
     instances = list(object({
-      role_type = string
+      role_type          = string
+      zone_name          = optional(string)
+      service_ip_address = optional(string)
+      public_ip_id       = optional(string)
     }))
   }))
   default = [{
@@ -93,12 +98,15 @@ variable "instance_groups" {
       size_gb     = 104
       volume_type = "SSD"
       }, {
-      role_type   = "DATA"
-      size_gb     = 56
-      volume_type = "SSD"
+      max_iops       = 7000
+      max_throughput = 700
+      role_type      = "DATA"
+      size_gb        = 56
+      volume_type    = "SSD_Provisioned"
     }]
     instances = [{
       role_type = "MASTER"
+      zone_name = "kr-west1-a"
     }]
     role_type        = "MASTER"
     server_type_name = "redis1v1m2"
@@ -107,7 +115,7 @@ variable "instance_groups" {
 
 variable "instance_name_prefix" {
   type    = string
-  default = "terra"
+  default = "phuonghnb"
 }
 
 // OPTION
@@ -128,7 +136,7 @@ variable "maintenance_option" {
 
 variable "name" {
   type    = string
-  default = "terrad"
+  default = "phuonghnb"
 }
 
 variable "nat_enabled" {
@@ -157,15 +165,13 @@ variable "service_state" {
 }
 
 variable "tags" {
-  type = map(string)
-  default = {
-    key = "value"
-  }
+  type    = map(string)
+  default = {}
 }
 
 variable "service_watch_log_collection" {
   type    = bool
-  default = true
+  default = false
 }
 ```
 
@@ -280,6 +286,17 @@ Required:
 - `volume_type` (String) Volume type 
   - example: 'SSD'
 
+Optional:
+
+- `max_iops` (Number) Maximum Iops. Required when volume_type is SSD_Provisioned.
+  - example: 10000
+  - min: 5000
+  - max: 20000
+- `max_throughput` (Number) Maximum throughput (MB/s). Required when volume_type is SSD_Provisioned.
+  - example: 500
+  - min: 250
+  - max: 1000
+
 Read-Only:
 
 - `id` (String) Block storage group ID
@@ -302,9 +319,13 @@ Optional:
 - `public_ip_id` (String) Public IP ID (Required when NatEnabled=True)
 - `service_ip_address` (String) User subnet IP address
   - example: 192.168.4.22
+- `zone_name` (String) Zone name. The zone must be available in the region. Omit to use the cluster default zone.
+  - example: kr-west1-a
 
 Read-Only:
 
+- `local_ip_address` (String) Local IP address. Not applicable to Cache Store; always null.
+  - example: 192.168.10.10
 - `name` (String) Cluster name
   - example: mytest
 

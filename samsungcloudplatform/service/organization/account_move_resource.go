@@ -5,12 +5,15 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/organization"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/organization"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -41,18 +44,21 @@ func (r *accountMoveResource) Schema(_ context.Context, _ resource.SchemaRequest
 			"organization_id": schema.StringAttribute{
 				Description: "Unique identifier of the organization. \n" +
 					"  - example : 'o-x9y8z7w6v5u4t3s2r1q0p9o8n7m6l5' \n",
-				Required: true,
+				Required:      true,
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"parent_unit_id": schema.StringAttribute{
 				Description: "Root ID or Organization Unit ID. \n" +
 					"  - example : 'ou-1a2b3c4d5e6f7g8h9i0j1k2l3m4n5' \n",
-				Required: true,
+				Required:      true,
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"target_account_ids": schema.ListAttribute{
 				Description: "Account IDs to move. \n" +
 					"  - example : ['b4d3f2h1j0l9n8p7r6t5v4x3z2y1w0'] \n",
-				Required:    true,
-				ElementType: types.StringType,
+				Required:      true,
+				ElementType:   types.StringType,
+				PlanModifiers: []planmodifier.List{listplanmodifier.RequiresReplace()},
 			},
 			"success_ids": schema.ListNestedAttribute{
 				Description: "Successfully moved account information. \n" +

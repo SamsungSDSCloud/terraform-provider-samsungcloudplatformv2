@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/virtualserver"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/filter"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/virtualserver"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/filter"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -49,8 +49,8 @@ func (d *virtualServerServerDataSources) Schema(_ context.Context, _ datasource.
 				Optional:            true,
 			},
 			common.ToSnakeCase("State"): schema.StringAttribute{
-				Description:         "Server state to filter.\n  - Available values: ACTIVE, SHUTOFF, ERROR",
-				MarkdownDescription: "Server state to filter.\n  - Available values: ACTIVE, SHUTOFF, ERROR",
+				Description:         "Server state to filter.\n  - Available values: ACTIVE, SHUTOFF, ERROR, DEALLOCATED",
+				MarkdownDescription: "Server state to filter.\n  - Available values: ACTIVE, SHUTOFF, ERROR, DEALLOCATED",
 				Optional:            true,
 			},
 			common.ToSnakeCase("ProductCategory"): schema.StringAttribute{

@@ -1,12 +1,9 @@
 package vertica
 
 import (
-	"context"
-
-	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
 )
 
 const ServiceType = "scp-vertica"
@@ -35,6 +32,7 @@ type ClusterResource struct {
 	InstanceGroups            types.List         `tfsdk:"instance_groups"`
 	InstanceNamePrefix        types.String       `tfsdk:"instance_name_prefix"`
 	License                   types.String       `tfsdk:"license"`
+	LocalSubnetId             types.String       `tfsdk:"local_subnet_id"`
 	MaintenanceOption         *MaintenanceOption `tfsdk:"maintenance_option"`
 	Name                      types.String       `tfsdk:"name"`
 	NatEnabled                types.Bool         `tfsdk:"nat_enabled"`
@@ -102,6 +100,7 @@ type ClusterDetail struct {
 	InitConfigOption          *InitConfigOptionBase    `tfsdk:"init_config_option"`
 	InstanceCount             types.Int32              `tfsdk:"instance_count"`
 	InstanceGroups            []database.InstanceGroup `tfsdk:"instance_groups"`
+	LocalSubnetId             types.String             `tfsdk:"local_subnet_id"`
 	MaintenanceOption         *MaintenanceOption       `tfsdk:"maintenance_option"`
 	Name                      types.String             `tfsdk:"name"`
 	ProductType               types.String             `tfsdk:"product_type"`
@@ -115,13 +114,6 @@ type ClusterDetail struct {
 	ModifiedAt                types.String             `tfsdk:"modified_at"`
 	ModifiedBy                types.String             `tfsdk:"modified_by"`
 	ServiceWatchLogCollection types.Bool               `tfsdk:"service_watch_log_collection"`
-}
-
-// -------------------- Handler -------------------- //
-
-type UpdateHandler struct {
-	Fields  []string
-	Handler func(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) error
 }
 
 // --------------- Engine Version ------------ //

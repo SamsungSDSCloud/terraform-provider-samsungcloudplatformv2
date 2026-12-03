@@ -10,7 +10,7 @@ variable "cluster_id" {
 
 variable "desired_node_count" {
   type    = number
-  default = 2
+  default = 1
 }
 
 variable "image_os" {
@@ -20,7 +20,7 @@ variable "image_os" {
 
 variable "image_os_version" {
   type    = string
-  default = "22.04"
+  default = "24.04"
 }
 
 variable "is_auto_recovery" {
@@ -35,12 +35,12 @@ variable "is_auto_scale" {
 
 variable "keypair_name" {
   type    = string
-  default = "gook"
+  default = "terraform_test_keypair"
 }
 
 variable "kubernetes_version" {
   type    = string
-  default = "v1.33.5"
+  default = "v1.35.5"
 }
 
 variable "max_node_count" {
@@ -127,7 +127,7 @@ variable "linked_resources" {
   }))
   default = [{
     id   = "ENTER YOUR RESOURCE'S ID"
-    name = "ssdtest_l_9r76"
+    name = "vulinh_file_storage_u6cua7"
     type = "fs"
   }]
 }
@@ -160,6 +160,11 @@ variable "subnet_id" {
 variable "zone" {
   type    = string
   default = "kr-west1-a"
+}
+
+variable "deletion_protection_enabled" {
+  type    = bool
+  default = false
 }
 
 

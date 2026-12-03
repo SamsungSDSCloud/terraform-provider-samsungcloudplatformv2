@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/securitygroup" // securitygroup client 를 import 한다.
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/securitygroup" // securitygroup client 를 import 한다.
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -77,7 +77,7 @@ func (r *securityGroupResource) Schema(_ context.Context, _ resource.SchemaReque
 				Optional: true,
 			},
 			common.ToSnakeCase("SecurityGroup"): schema.SingleNestedAttribute{
-		Description: "Manages security groups to protect virtual networks.",
+				Description: "Manages security groups to protect virtual networks.",
 				Computed:    true,
 				Attributes: map[string]schema.Attribute{
 					common.ToSnakeCase("Id"): schema.StringAttribute{
@@ -300,7 +300,7 @@ func (r *securityGroupResource) Update(ctx context.Context, req resource.UpdateR
 	}
 
 	// Update existing order
-	err := r.client.UpdateSecurityGroup(ctx, state.Id.ValueString(), state) // client 를 호출한다.
+	data, err := r.client.UpdateSecurityGroup(ctx, state.Id.ValueString(), state) // client 를 호출한다.
 	if err != nil {
 		detail := client.GetDetailFromError(err)
 		resp.Diagnostics.AddError(
@@ -310,20 +310,10 @@ func (r *securityGroupResource) Update(ctx context.Context, req resource.UpdateR
 		return
 	}
 
-	// Fetch updated items from GetVpc as UpdateVpc items are not populated.
-	data, err := r.client.GetSecurityGroup(ctx, state.Id.ValueString())
-	if err != nil {
-		resp.Diagnostics.AddError(
-			"Error Reading security group",
-			"Could not read security group ID "+state.Id.ValueString()+": "+err.Error(),
-		)
-		return
-	}
-
 	securityGroup := data.SecurityGroup
 	if data == nil || securityGroup.Id == "" {
 		resp.Diagnostics.AddError(
-			"Error Reading security group",
+			"Error Updating security group",
 			"empty response from API",
 		)
 		return
@@ -335,6 +325,7 @@ func (r *securityGroupResource) Update(ctx context.Context, req resource.UpdateR
 		Name:        types.StringValue(securityGroup.Name),
 		Description: types.StringPointerValue(securityGroup.Description.Get()),
 		Loggable:    types.BoolValue(securityGroup.Loggable),
+		RuleCount:   types.Int32PointerValue(securityGroup.RuleCount),
 		State:       types.StringValue(securityGroup.State),
 		CreatedAt:   types.StringValue(securityGroup.CreatedAt.Format(time.RFC3339)),
 		CreatedBy:   types.StringValue(securityGroup.CreatedBy),

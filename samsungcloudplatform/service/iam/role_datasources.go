@@ -3,13 +3,14 @@ package iam
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/iam"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpsdkiam "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/iam/1.4"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/iam"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpsdkiam "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/iam/1.4"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -62,6 +63,7 @@ func (d *iamRoleDataSources) Schema(_ context.Context, _ datasource.SchemaReques
 				Description: "Size (between 1 and 10000)\n" +
 					"  - example : 100",
 				Optional: true,
+				Computed: true,
 				Validators: []validator.Int32{
 					int32validator.Between(1, 10000),
 				},
@@ -70,14 +72,21 @@ func (d *iamRoleDataSources) Schema(_ context.Context, _ datasource.SchemaReques
 				Description: "Page (between 0 and 10000)\n" +
 					"  - example : 0",
 				Optional: true,
+				Computed: true,
 				Validators: []validator.Int32{
 					int32validator.Between(0, 10000),
 				},
+			},
+			common.ToSnakeCase("TotalCount"): schema.Int32Attribute{
+				Description: "Total number of roles.\n" +
+					"  - example : 20",
+				Computed: true,
 			},
 			common.ToSnakeCase("Sort"): schema.StringAttribute{
 				Description: "Sort order for results.\n" +
 					"  - example : 'created_at,desc'",
 				Optional: true,
+				Computed: true,
 			},
 			common.ToSnakeCase("Name"): schema.StringAttribute{
 				Description: "Filter by role name.\n" +
@@ -92,6 +101,16 @@ func (d *iamRoleDataSources) Schema(_ context.Context, _ datasource.SchemaReques
 			common.ToSnakeCase("AccountId"): schema.StringAttribute{
 				Description: "Filter by account ID.\n" +
 					"  - example : '123456789012'",
+				Optional: true,
+			},
+			common.ToSnakeCase("ExcludePolicyId"): schema.StringAttribute{
+				Description: "Exclude roles bound to this policy ID.\n" +
+					"  - example : 'pol-1234567890abcdef'",
+				Optional: true,
+			},
+			common.ToSnakeCase("Principal"): schema.StringAttribute{
+				Description: "Filter by principal.\n" +
+					"  - example : 'Service'",
 				Optional: true,
 			},
 			common.ToSnakeCase("Roles"): schema.ListNestedAttribute{
@@ -510,6 +529,11 @@ func (d *iamRoleDataSources) Read(ctx context.Context, req datasource.ReadReques
 		)
 		return
 	}
+
+	state.TotalCount = types.Int32Value(data.Count)
+	state.Page = types.Int32Value(data.Page)
+	state.Size = types.Int32Value(data.Size)
+	state.Sort = types.StringValue(strings.Join(data.Sort, ","))
 
 	// roles
 	roles, hasError := getRoles(ctx, data.Roles)

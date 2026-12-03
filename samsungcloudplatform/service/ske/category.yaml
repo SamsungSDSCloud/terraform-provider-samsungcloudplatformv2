@@ -7,6 +7,10 @@ category:
   ske_nodepools: Kubernetes Engine
   ske_nodepoolnodes: Kubernetes Engine
   ske_nodepool_images: Kubernetes Engine
+  ske_nodepool_check_duplication: Kubernetes Engine
   ske_cluster_nfs_volume: Kubernetes Engine
   ske_cluster_deletion_protection: Kubernetes Engine
+  ske_cluster_check_duplication: Kubernetes Engine
   ske_cluster_linked_resources: Kubernetes Engine
+  ske_nodepool_security_groups: Kubernetes Engine
+  ske_pods: Kubernetes Engine

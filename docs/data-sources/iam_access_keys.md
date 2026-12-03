@@ -16,7 +16,13 @@ provider "samsungcloudplatformv2" {
 }
 
 data "samsungcloudplatformv2_iam_access_keys" "access_keys" {
-  limit = var.access_key_limit
+  limit                = var.limit
+  marker               = var.marker
+  sort                 = var.sort
+  account_id           = var.account_id
+  with_count           = var.with_count
+  access_key_type      = var.access_key_type
+  parent_access_key_id  = var.parent_access_key_id
 }
 
 
@@ -24,9 +30,39 @@ output "access_keys" {
   value = data.samsungcloudplatformv2_iam_access_keys.access_keys.access_keys
 }
 
-variable "access_key_limit" {
+variable "limit" {
   type    = number
-  default = 1
+  default = null
+}
+
+variable "marker" {
+  type    = string
+  default = null
+}
+
+variable "sort" {
+  type    = string
+  default = null
+}
+
+variable "account_id" {
+  type    = string
+  default = "ENTER YOUR RESOURCE'S ACCOUNT_ID"
+}
+
+variable "with_count" {
+  type    = bool
+  default = null
+}
+
+variable "access_key_type" {
+  type    = string
+  default = null
+}
+
+variable "parent_access_key_id" {
+  type    = string
+  default = "ENTER YOUR RESOURCE'S PARENT_ACCESS_KEY_ID"
 }
 ```
 
@@ -35,6 +71,8 @@ variable "access_key_limit" {
 
 ### Optional
 
+- `access_key_type` (String) Type of access key to filter by.
+  - example : 'PERMANENT' | 'TEMPORARY' | 'SECRET_VAULT_TEMPORARY'
 - `account_id` (String) Account ID to filter access keys.
   - example: YOUR RESOURCE'S ACCOUNT_ID
 - `limit` (Number) Maximum number of results to return.
@@ -42,8 +80,12 @@ variable "access_key_limit" {
   - min: 1, max: 10000
 - `marker` (String) Marker for pagination (cursor for next page of results).
   - example : 'page-2'
+- `parent_access_key_id` (String) Parent access key ID to filter derived access keys.
+  - example: YOUR RESOURCE'S PARENT_ACCESS_KEY_ID
 - `sort` (String) Sort order for results (e.g., 'createdAt,desc').
   - example : 'createdAt,desc'
+- `with_count` (Boolean) Whether to include the total count of access keys in the response.
+  - example : true
 
 ### Read-Only
 

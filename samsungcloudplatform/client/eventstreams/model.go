@@ -1,12 +1,9 @@
 package eventstreams
 
 import (
-	"context"
-
-	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
 )
 
 const ServiceType = "scp-eventstreams"
@@ -88,6 +85,7 @@ type ClusterDetail struct {
 	AccountId                 types.String             `tfsdk:"account_id"`
 	AllowableIpAddresses      types.Set                `tfsdk:"allowable_ip_addresses"`
 	DbaasEngine               types.String             `tfsdk:"dbaas_engine"`
+	DbaasEngineVersionName    types.String             `tfsdk:"dbaas_engine_version_name"`
 	IsCombined                types.Bool               `tfsdk:"is_combined"`
 	Id                        types.String             `tfsdk:"id"`
 	InitConfigOption          *InitConfigOptionBase    `tfsdk:"init_config_option"`
@@ -96,6 +94,7 @@ type ClusterDetail struct {
 	MaintenanceOption         *MaintenanceOption       `tfsdk:"maintenance_option"`
 	Name                      types.String             `tfsdk:"name"`
 	NatEnabled                types.Bool               `tfsdk:"nat_enabled"`
+	ProductImageType          types.String             `tfsdk:"product_image_type"`
 	ProductType               types.String             `tfsdk:"product_type"`
 	RoleType                  types.String             `tfsdk:"role_type"`
 	ServiceState              types.String             `tfsdk:"service_state"`
@@ -107,13 +106,6 @@ type ClusterDetail struct {
 	ModifiedAt                types.String             `tfsdk:"modified_at"`
 	ModifiedBy                types.String             `tfsdk:"modified_by"`
 	ServiceWatchLogCollection types.Bool               `tfsdk:"service_watch_log_collection"`
-}
-
-// -------------------- Handler -------------------- //
-
-type UpdateHandler struct {
-	Fields  []string
-	Handler func(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) error
 }
 
 // --------------- Engine Version ------------ //

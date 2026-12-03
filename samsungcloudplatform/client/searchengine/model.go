@@ -1,12 +1,9 @@
 package searchengine
 
 import (
-	"context"
-
-	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
 )
 
 const ServiceType = "scp-searchengine"
@@ -116,13 +113,6 @@ type ClusterDetail struct {
 	ModifiedAt                types.String              `tfsdk:"modified_at"`
 	ModifiedBy                types.String              `tfsdk:"modified_by"`
 	ServiceWatchLogCollection types.Bool                `tfsdk:"service_watch_log_collection"`
-}
-
-// -------------------- Handler -------------------- //
-
-type UpdateHandler struct {
-	Fields  []string
-	Handler func(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) error
 }
 
 // --------------- Engine Version ------------ //

@@ -6,12 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/servicewatch"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	servicewatch2 "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/servicewatch/1.5"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/servicewatch"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	servicewatch2 "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/servicewatch/1.6"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -28,6 +27,8 @@ var (
 	_ resource.ResourceWithConfigure   = &serviceWatchEventRuleResource{}
 	_ resource.ResourceWithImportState = &serviceWatchEventRuleResource{}
 )
+
+const reasonPrefix = "\nReason: "
 
 // NewServiceWatchEventRuleResource is a helper function to simplify the provider implementation.
 func NewServiceWatchEventRuleResource() resource.Resource {
@@ -80,9 +81,12 @@ func (r *serviceWatchEventRuleResource) Schema(_ context.Context, _ resource.Sch
 					" - example : b73f95c698f540dab18860f72fafd03f\n",
 			},
 			common.ToSnakeCase("Name"): schema.StringAttribute{
-				Optional: true,
-				Description: "The name of the event rule.\n" +
+				Required: true,
+				Description: "The name of the event rule. It cannot be changed after the event rule is created.\n" +
 					" - example : Event rule 1\n",
+				PlanModifiers: []planmodifier.String{
+					eventRuleNameImmutable{},
+				},
 			},
 			common.ToSnakeCase("RecipientIds"): schema.ListAttribute{
 				ElementType: types.StringType,
@@ -128,7 +132,7 @@ func (r *serviceWatchEventRuleResource) Schema(_ context.Context, _ resource.Sch
 				Description: "List of attributes to assign to None.\n" +
 					" - example : [\"attribute1\", \"attribute2\"]\n",
 			},
-			"tags": tag.ResourceSchema(),
+			"tags": createOnlyTagsSchema("event rule"),
 			"event_rule": schema.SingleNestedAttribute{
 				Attributes: map[string]schema.Attribute{
 					"account_id": schema.StringAttribute{
@@ -234,9 +238,35 @@ func (r *serviceWatchEventRuleResource) Create(ctx context.Context, req resource
 		detail := client.GetDetailFromError(err)
 		resp.Diagnostics.AddError(
 			"Error creating Event Rule",
-			"Could not create Event Rule, unexpected error: "+err.Error()+"\nReason: "+detail,
+			"Could not create Event Rule, unexpected error: "+err.Error()+reasonPrefix+detail,
 		)
 		return
+	}
+
+	// The creation API has no active_yn: an event rule is always created active.
+	// Honour an explicit "N" by sending it through the update API right after create.
+	if plan.ActiveYn.ValueString() == YnNo {
+		eventRuleId := data.EventRule.Id
+		_, err = r.client.UpdateEventRule(ctx, eventRuleId, plan)
+		if err != nil {
+			detail := client.GetDetailFromError(err)
+			resp.Diagnostics.AddError(
+				"Error Updating Event Rule",
+				"Could not deactivate Event Rule "+eventRuleId+" after create, unexpected error: "+err.Error()+reasonPrefix+detail,
+			)
+			return
+		}
+
+		// Fetch the deactivated rule so that the computed event_rule reflects active_yn "N".
+		data, err = r.client.GetEventRule(ctx, eventRuleId)
+		if err != nil {
+			detail := client.GetDetailFromError(err)
+			resp.Diagnostics.AddError(
+				"Error Reading Event Rule",
+				"Could not read Event Rule ID "+eventRuleId+": "+err.Error()+reasonPrefix+detail,
+			)
+			return
+		}
 	}
 
 	// Map response body to schema and populate Computed attribute values
@@ -279,7 +309,7 @@ func (r *serviceWatchEventRuleResource) Read(ctx context.Context, req resource.R
 		detail := client.GetDetailFromError(err)
 		resp.Diagnostics.AddError(
 			"Error Reading Event Rule",
-			"Could not read Event Rule ID "+state.Id.ValueString()+": "+err.Error()+"\nReason: "+detail,
+			"Could not read Event Rule ID "+state.Id.ValueString()+": "+err.Error()+reasonPrefix+detail,
 		)
 		return
 	}
@@ -324,7 +354,7 @@ func (r *serviceWatchEventRuleResource) Update(ctx context.Context, req resource
 		detail := client.GetDetailFromError(err)
 		resp.Diagnostics.AddError(
 			"Error Updating Event Rule",
-			"Could not update Event Rule, unexpected error: "+err.Error()+"\nReason: "+detail,
+			"Could not update Event Rule, unexpected error: "+err.Error()+reasonPrefix+detail,
 		)
 		return
 	}
@@ -335,7 +365,7 @@ func (r *serviceWatchEventRuleResource) Update(ctx context.Context, req resource
 		detail := client.GetDetailFromError(err)
 		resp.Diagnostics.AddError(
 			"Error Reading resourceGroup",
-			"Could not read resourceGroup ID "+state.Id.ValueString()+": "+err.Error()+"\nReason: "+detail,
+			"Could not read resourceGroup ID "+state.Id.ValueString()+": "+err.Error()+reasonPrefix+detail,
 		)
 		return
 	}
@@ -375,7 +405,7 @@ func (r *serviceWatchEventRuleResource) Delete(ctx context.Context, req resource
 		detail := client.GetDetailFromError(err)
 		resp.Diagnostics.AddError(
 			"Error Deleting Event Rule",
-			"Could not delete Event Rule, unexpected error: "+err.Error()+"\nReason: "+detail,
+			"Could not delete Event Rule, unexpected error: "+err.Error()+reasonPrefix+detail,
 		)
 		return
 	}
@@ -400,4 +430,32 @@ func convertEventRule(eventRuleResp *servicewatch2.EventRuleDTO) servicewatch.Ev
 // ImportState imports an existing resource into Terraform state using its ID.
 func (r *serviceWatchEventRuleResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+}
+
+// eventRuleNameImmutable rejects a name change at plan time.
+// The event rule update API does not accept a name, so renaming is not supported.
+type eventRuleNameImmutable struct{}
+
+func (m eventRuleNameImmutable) Description(_ context.Context) string {
+	return "Rejects changes to the event rule name at plan time."
+}
+
+func (m eventRuleNameImmutable) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (m eventRuleNameImmutable) PlanModifyString(_ context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	// Create (no prior state), destroy (null plan), or not-yet-known plan: nothing to compare.
+	if req.StateValue.IsNull() || req.PlanValue.IsNull() || req.PlanValue.IsUnknown() {
+		return
+	}
+
+	if !req.PlanValue.Equal(req.StateValue) {
+		resp.Diagnostics.AddAttributeError(
+			req.Path,
+			"Event Rule Name Cannot Be Changed",
+			"The event rule name cannot be changed after the event rule is created (current: "+
+				req.StateValue.ValueString()+", requested: "+req.PlanValue.ValueString()+").",
+		)
+	}
 }

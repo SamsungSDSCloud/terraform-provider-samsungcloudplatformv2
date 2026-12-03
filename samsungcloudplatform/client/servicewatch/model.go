@@ -13,6 +13,8 @@ type DashboardDataSources struct {
 	FavoriteEnabled types.Bool   `tfsdk:"favorite_enabled"`
 	Type            types.String `tfsdk:"type"`
 	ServiceCode     types.String `tfsdk:"service_code"`
+	NamespaceCode   types.String `tfsdk:"namespace_code"`
+	SourceAccountId types.String `tfsdk:"source_account_id"`
 	Dashboards      types.List   `tfsdk:"dashboards"`
 }
 
@@ -29,6 +31,7 @@ type DashboardDataSource struct {
 	ModifiedAt      types.String `tfsdk:"modified_at"`
 	ModifiedBy      types.String `tfsdk:"modified_by"`
 	Widgets         types.List   `tfsdk:"widgets"`
+	SourceAccountId types.String `tfsdk:"source_account_id"`
 }
 
 type DashboardResource struct {
@@ -47,24 +50,28 @@ type DashboardResource struct {
 }
 
 type Dashboard struct {
-	Id              types.String `tfsdk:"id"`
-	Name            types.String `tfsdk:"name"`
-	Type            types.String `tfsdk:"type"`
-	FavoriteEnabled types.Bool   `tfsdk:"favorite_enabled"`
-	NamespaceCode   types.String `tfsdk:"namespace_code"`
-	CreatedAt       types.String `tfsdk:"created_at"`
-	ModifiedAt      types.String `tfsdk:"modified_at"`
+	Id               types.String `tfsdk:"id"`
+	Name             types.String `tfsdk:"name"`
+	Type             types.String `tfsdk:"type"`
+	FavoriteEnabled  types.Bool   `tfsdk:"favorite_enabled"`
+	HasSourceMetrics types.Bool   `tfsdk:"has_source_metrics"`
+	ServiceCode      types.String `tfsdk:"service_code"`
+	NamespaceCode    types.String `tfsdk:"namespace_code"`
+	CreatedAt        types.String `tfsdk:"created_at"`
+	ModifiedAt       types.String `tfsdk:"modified_at"`
 }
 
 func (m Dashboard) AttributeTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"id":               types.StringType,
-		"name":             types.StringType,
-		"type":             types.StringType,
-		"favorite_enabled": types.BoolType,
-		"namespace_code":   types.StringType,
-		"created_at":       types.StringType,
-		"modified_at":      types.StringType,
+		"id":                 types.StringType,
+		"name":               types.StringType,
+		"type":               types.StringType,
+		"favorite_enabled":   types.BoolType,
+		"has_source_metrics": types.BoolType,
+		"service_code":       types.StringType,
+		"namespace_code":     types.StringType,
+		"created_at":         types.StringType,
+		"modified_at":        types.StringType,
 	}
 }
 
@@ -115,17 +122,22 @@ func (m Properties) AttributeTypes() map[string]attr.Type {
 }
 
 type Metric struct {
-	Name          types.String `tfsdk:"name"`
-	NamespaceName types.String `tfsdk:"namespace_name"`
-	DisplayName   types.String `tfsdk:"display_name"`
-	Color         types.String `tfsdk:"color"`
-	Dimensions    types.List   `tfsdk:"dimensions"`
-	Period        types.Int32  `tfsdk:"period"`
-	StatisticType types.String `tfsdk:"statistic_type"`
+	AccountName     types.String `tfsdk:"account_name"`
+	Available       types.Bool   `tfsdk:"available"`
+	Name            types.String `tfsdk:"name"`
+	NamespaceName   types.String `tfsdk:"namespace_name"`
+	DisplayName     types.String `tfsdk:"display_name"`
+	Color           types.String `tfsdk:"color"`
+	Dimensions      types.List   `tfsdk:"dimensions"`
+	Period          types.Int32  `tfsdk:"period"`
+	StatisticType   types.String `tfsdk:"statistic_type"`
+	SourceAccountId types.String `tfsdk:"source_account_id"`
 }
 
 func (m Metric) AttributeTypes() map[string]attr.Type {
 	return map[string]attr.Type{
+		"account_name":   types.StringType,
+		"available":      types.BoolType,
 		"name":           types.StringType,
 		"namespace_name": types.StringType,
 		"display_name":   types.StringType,
@@ -135,8 +147,9 @@ func (m Metric) AttributeTypes() map[string]attr.Type {
 				AttrTypes: Dimension{}.AttributeTypes(),
 			},
 		},
-		"period":         types.Int32Type,
-		"statistic_type": types.StringType,
+		"period":            types.Int32Type,
+		"statistic_type":    types.StringType,
+		"source_account_id": types.StringType,
 	}
 }
 
@@ -343,6 +356,7 @@ func (m Alert) AttributeTypes() map[string]attr.Type {
 }
 
 type AlertUpdateModel struct {
+	Name              types.String
 	Level             types.String
 	NamespaceId       types.String
 	MetricId          types.String

@@ -3,14 +3,14 @@ package vpn
 import (
 	"context"
 	"fmt"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/vpn"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"time"
+
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/vpn"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"time"
 )
 
 // Ensure the implementation satisfies the expected interfaces.
@@ -26,9 +26,7 @@ func NewVpnVpnGatewayDataSource() datasource.DataSource {
 
 // vpnVpnGatewayDataSource is the data source implementation.
 type vpnVpnGatewayDataSource struct {
-	config  *scpsdk.Configuration
-	client  *vpn.Client
-	clients *client.SCPClient
+	client *vpn.Client
 }
 
 // Metadata returns the data source type name.
@@ -145,7 +143,6 @@ func (d *vpnVpnGatewayDataSource) Configure(_ context.Context, req datasource.Co
 	}
 
 	d.client = inst.Client.Vpn
-	d.clients = inst.Client
 }
 
 func (d *vpnVpnGatewayDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
@@ -157,65 +154,40 @@ func (d *vpnVpnGatewayDataSource) Read(ctx context.Context, req datasource.ReadR
 		return
 	}
 
-	var defaultSize types.Int32
-	var defaultPage types.Int32
-	var defaultSort types.String
-	var defaultName types.String
-	var defaultIpAddress types.String
-	var defaultVpcName types.String
-	var defaultVpcId types.String
-
-	ids, err := GetVpnGatewayList(d.clients, defaultSize, defaultPage, defaultSort, defaultName, defaultIpAddress, defaultVpcName, defaultVpcId) // client 를 호출한다.
+	data, err := d.client.GetVpnGateway(ctx, state.Id.ValueString()) // client 를 호출한다.
 	if err != nil {
-		errorMessage := fmt.Sprintf("Unable to Read Vpn Gateway. Error: %s, Config: %+v", err.Error(), state)
+		detail := client.GetDetailFromError(err)
 		resp.Diagnostics.AddError(
-			"VPN Gateway Read Error",
-			errorMessage,
+			"Error Reading Vpn Gateway",
+			"Could not read Vpn Gateway ID "+state.Id.ValueString()+": "+err.Error()+"\nReason: "+detail,
 		)
+		return
 	}
 
-	if len(ids) > 0 {
-		exist := false
-		for _, v := range ids {
-			if v == state.Id {
-				exist = true
-				break
-			}
-		}
+	vpnGatewayElement := data.VpnGateway
 
-		if exist {
-			data, err := d.client.GetVpnGateway(ctx, state.Id.ValueString()) // client 를 호출한다.
-			if err != nil {
-				detail := client.GetDetailFromError(err)
-				resp.Diagnostics.AddError(
-					"Error Reading Vpn Gateway",
-					"Could not read Vpn Gateway ID "+state.Id.ValueString()+": "+err.Error()+"\nReason: "+detail,
-				)
-				return
-			}
-
-			vpnGatewayElement := data.VpnGateway
-
-			vpnGatewayModel := vpn.VpnGateway{
-				AccountId:   types.StringValue(vpnGatewayElement.AccountId),
-				CreatedAt:   types.StringValue(vpnGatewayElement.CreatedAt.Format(time.RFC3339)),
-				CreatedBy:   types.StringValue(vpnGatewayElement.CreatedBy),
-				Description: types.StringPointerValue(vpnGatewayElement.Description.Get()),
-				Id:          types.StringValue(vpnGatewayElement.Id),
-				IpAddress:   types.StringValue(vpnGatewayElement.IpAddress),
-				IpId:        types.StringValue(vpnGatewayElement.IpId),
-				IpType:      types.StringValue(vpnGatewayElement.IpType),
-				ModifiedAt:  types.StringValue(vpnGatewayElement.ModifiedAt.Format(time.RFC3339)),
-				ModifiedBy:  types.StringValue(vpnGatewayElement.ModifiedBy),
-				Name:        types.StringValue(vpnGatewayElement.Name),
-				State:       types.StringValue(string(vpnGatewayElement.State)),
-				VpcId:       types.StringValue(vpnGatewayElement.VpcId),
-				VpcName:     types.StringValue(vpnGatewayElement.VpcName),
-			}
-			vpnGatewayObjectValue, _ := types.ObjectValueFrom(ctx, vpnGatewayModel.AttributeTypes(), vpnGatewayModel)
-			state.VpnGateway = vpnGatewayObjectValue
-		}
+	vpnGatewayModel := vpn.VpnGateway{
+		AccountId:   types.StringValue(vpnGatewayElement.AccountId),
+		CreatedAt:   types.StringValue(vpnGatewayElement.CreatedAt.Format(time.RFC3339)),
+		CreatedBy:   types.StringValue(vpnGatewayElement.CreatedBy),
+		Description: types.StringPointerValue(vpnGatewayElement.Description.Get()),
+		Id:          types.StringValue(vpnGatewayElement.Id),
+		IpAddress:   types.StringValue(vpnGatewayElement.IpAddress),
+		IpId:        types.StringValue(vpnGatewayElement.IpId),
+		IpType:      types.StringValue(vpnGatewayElement.IpType),
+		ModifiedAt:  types.StringValue(vpnGatewayElement.ModifiedAt.Format(time.RFC3339)),
+		ModifiedBy:  types.StringValue(vpnGatewayElement.ModifiedBy),
+		Name:        types.StringValue(vpnGatewayElement.Name),
+		State:       types.StringValue(string(vpnGatewayElement.State)),
+		VpcId:       types.StringValue(vpnGatewayElement.VpcId),
+		VpcName:     types.StringValue(vpnGatewayElement.VpcName),
 	}
+	vpnGatewayObjectValue, diags := types.ObjectValueFrom(ctx, vpnGatewayModel.AttributeTypes(), vpnGatewayModel)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	state.VpnGateway = vpnGatewayObjectValue
 
 	// Set state
 	diags = resp.State.Set(ctx, &state)

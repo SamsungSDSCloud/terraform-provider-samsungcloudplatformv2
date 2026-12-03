@@ -8,11 +8,14 @@ import (
 const ServiceType = "scp-iam"
 
 type AccessKeyDataSource struct {
-	Limit      types.Int32  `tfsdk:"limit"`
-	Marker     types.String `tfsdk:"marker"`
-	Sort       types.String `tfsdk:"sort"`
-	AccountId  types.String `tfsdk:"account_id"`
-	AccessKeys []AccessKey  `tfsdk:"access_keys"`
+	Limit             types.Int32  `tfsdk:"limit"`
+	Marker            types.String `tfsdk:"marker"`
+	Sort              types.String `tfsdk:"sort"`
+	AccountId         types.String `tfsdk:"account_id"`
+	WithCount         types.Bool   `tfsdk:"with_count"`
+	AccessKeyType     types.String `tfsdk:"access_key_type"`
+	ParentAccessKeyId types.String `tfsdk:"parent_access_key_id"`
+	AccessKeys        []AccessKey  `tfsdk:"access_keys"`
 }
 
 type AccessKeyResource struct {
@@ -105,6 +108,7 @@ type GroupResource struct {
 
 type GroupMembersDataResource struct {
 	GroupId      types.String   `tfsdk:"group_id"`
+	TotalCount   types.Int32    `tfsdk:"total_count"`
 	Size         types.Int32    `tfsdk:"size"`
 	Page         types.Int32    `tfsdk:"page"`
 	Sort         types.String   `tfsdk:"sort"`
@@ -123,6 +127,7 @@ type GroupMemberResource struct {
 
 type GroupPolicyBindingsDataResource struct {
 	GroupId             types.String `tfsdk:"group_id"`
+	TotalCount          types.Int32  `tfsdk:"total_count"`
 	Size                types.Int32  `tfsdk:"size"`
 	Page                types.Int32  `tfsdk:"page"`
 	Sort                types.String `tfsdk:"sort"`
@@ -372,13 +377,22 @@ func (v GroupInfo) AttributeTypes() map[string]attr.Type {
 }
 
 type PolicyDatasource struct {
-	Size       types.Int32  `tfsdk:"size"`
-	Page       types.Int32  `tfsdk:"page"`
-	Sort       types.String `tfsdk:"sort"`
-	Id         types.String `tfsdk:"id"`
-	PolicyName types.String `tfsdk:"policy_name"`
-	PolicyType types.String `tfsdk:"policy_type"`
-	Policies   []Policy     `tfsdk:"policies"`
+	TotalCount     types.Int32  `tfsdk:"total_count"`
+	Size           types.Int32  `tfsdk:"size"`
+	Page           types.Int32  `tfsdk:"page"`
+	Sort           types.String `tfsdk:"sort"`
+	AccountId      types.String `tfsdk:"account_id"`
+	Id             types.String `tfsdk:"id"`
+	PolicyName     types.String `tfsdk:"policy_name"`
+	PolicyType     types.String `tfsdk:"policy_type"`
+	ServiceType    types.String `tfsdk:"service_type"`
+	CreatorName    types.String `tfsdk:"creator_name"`
+	CreatorEmail   types.String `tfsdk:"creator_email"`
+	ModifierName   types.String `tfsdk:"modifier_name"`
+	ModifierEmail  types.String `tfsdk:"modifier_email"`
+	ExcludeGroupId types.String `tfsdk:"exclude_group_id"`
+	ExcludeUserId  types.String `tfsdk:"exclude_user_id"`
+	Policies       []Policy     `tfsdk:"policies"`
 }
 
 type PolicyDatasourceDetail struct {
@@ -486,13 +500,16 @@ func (v PolicyBasic) AttributeTypes() map[string]attr.Type {
 }
 
 type RoleDataSource struct {
-	Size      types.Int32  `tfsdk:"size"`
-	Page      types.Int32  `tfsdk:"page"`
-	Sort      types.String `tfsdk:"sort"`
-	Name      types.String `tfsdk:"name"`
-	RoleType  types.String `tfsdk:"role_type"`
-	AccountId types.String `tfsdk:"account_id"`
-	Roles     []Role       `tfsdk:"roles"`
+	TotalCount      types.Int32  `tfsdk:"total_count"`
+	Size            types.Int32  `tfsdk:"size"`
+	Page            types.Int32  `tfsdk:"page"`
+	Sort            types.String `tfsdk:"sort"`
+	Name            types.String `tfsdk:"name"`
+	RoleType        types.String `tfsdk:"role_type"`
+	AccountId       types.String `tfsdk:"account_id"`
+	ExcludePolicyId types.String `tfsdk:"exclude_policy_id"`
+	Principal       types.String `tfsdk:"principal"`
+	Roles           []Role       `tfsdk:"roles"`
 }
 
 type RoleDataSourceDetail struct {
@@ -618,14 +635,19 @@ type RolePolicyBindingsResource struct {
 }
 
 type UserDataSource struct {
-	Size      types.Int32               `tfsdk:"size"`
-	Page      types.Int32               `tfsdk:"page"`
-	Sort      types.String              `tfsdk:"sort"`
-	Email     types.String              `tfsdk:"email"`
-	UserName  types.String              `tfsdk:"user_name"`
-	Type      types.String              `tfsdk:"type"`
-	AccountId types.String              `tfsdk:"account_id"`
-	Users     []UserWithoutPolicyDetail `tfsdk:"users"`
+	TotalCount     types.Int32               `tfsdk:"total_count"`
+	Size           types.Int32               `tfsdk:"size"`
+	Page           types.Int32               `tfsdk:"page"`
+	Sort           types.String              `tfsdk:"sort"`
+	LoginId        types.String              `tfsdk:"login_id"`
+	Email          types.String              `tfsdk:"email"`
+	NationId       types.String              `tfsdk:"nation_id"`
+	PhoneNumber    types.String              `tfsdk:"phone_number"`
+	UserName       types.String              `tfsdk:"user_name"`
+	ExcludeGroupId types.String              `tfsdk:"exclude_group_id"`
+	AccountId      types.String              `tfsdk:"account_id"`
+	Type           types.String              `tfsdk:"type"`
+	Users          []UserWithoutPolicyDetail `tfsdk:"users"`
 }
 
 type UserDataSourceDetail struct {

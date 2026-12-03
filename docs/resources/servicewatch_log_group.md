@@ -52,6 +52,7 @@ variable "retention_period" {
 - `tags` (Map of String) A map of key-value pairs representing tags for the resource.
   - Keys must be a maximum of 128 characters.
   - Values must be a maximum of 256 characters.
+  - Tags cannot be changed after the log group is created.
 
 ### Read-Only
 

@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/loadbalancerv1d4"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	virtualserverutil "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/virtualserver"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/loadbalancerv1d5"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	virtualserverutil "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/virtualserver"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -29,7 +29,7 @@ func NewLoadbalancerLoadbalancerDataSources() datasource.DataSource {
 // loadbalancerLoadbalancerDataSources is the data source implementation.
 type loadbalancerLoadbalancerDataSources struct {
 	config  *scpsdk.Configuration
-	client  *loadbalancerv1d4.Client
+	client  *loadbalancerv1d5.Client
 	clients *client.SCPClient
 }
 
@@ -128,7 +128,7 @@ func (d *loadbalancerLoadbalancerDataSources) Schema(_ context.Context, _ dataso
 						common.ToSnakeCase("LayerType"): schema.StringAttribute{
 							Description: "The layer type of the Load Balancer.\n" +
 								"  - example : L7\n" +
-								"  - pattern : L4 | L7\n",
+								"  - pattern : L4 | L4_DSR | L7\n",
 							Optional: true,
 						},
 						common.ToSnakeCase("SubnetId"): schema.StringAttribute{
@@ -199,13 +199,13 @@ func (d *loadbalancerLoadbalancerDataSources) Configure(_ context.Context, req d
 		return
 	}
 
-	d.client = inst.Client.LoadBalancerV1d4
+	d.client = inst.Client.LoadBalancerV1d5
 	d.clients = inst.Client
 }
 
 // Read refreshes the Terraform state with the latest data.
 func (d *loadbalancerLoadbalancerDataSources) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
-	var state loadbalancerv1d4.LoadbalancerDataSource
+	var state loadbalancerv1d5.LoadbalancerDataSource
 
 	diags := req.Config.Get(ctx, &state)
 	resp.Diagnostics.Append(diags...)
@@ -224,7 +224,7 @@ func (d *loadbalancerLoadbalancerDataSources) Read(ctx context.Context, req data
 
 	// Map response body to model
 	for _, loadbalancerElement := range data.Loadbalancers {
-		loadbalancerState := loadbalancerv1d4.Loadbalancer{
+		loadbalancerState := loadbalancerv1d5.Loadbalancer{
 			Id:               types.StringValue(loadbalancerElement.Id),
 			Name:             virtualserverutil.ToNullableStringValue(loadbalancerElement.Name.Get()),
 			ServiceIp:        virtualserverutil.ToNullableStringValue(loadbalancerElement.ServiceIp.Get()),

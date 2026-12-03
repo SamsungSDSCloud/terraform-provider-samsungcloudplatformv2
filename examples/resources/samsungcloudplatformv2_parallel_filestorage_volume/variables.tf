@@ -8,17 +8,14 @@ variable "capacity_tb" {
   default = 100
 }
 
+variable "type_name" {
+  type    = string
+  default = "SSD_IB"
+}
+
 variable "zone" {
   type    = string
   default = "kr-west1-a"
-}
-
-variable "access_rules" {
-  type = list(object({
-    object_type = string,
-    object_id   = string
-  }))
-  default = []
 }
 
 variable "tags" {

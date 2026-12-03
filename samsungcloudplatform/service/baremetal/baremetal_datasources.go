@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/baremetal"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/filter"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/baremetal"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/filter"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -111,12 +111,14 @@ func (d *baremetalBaremetalDataSources) Read(ctx context.Context, req datasource
 		return
 	}
 
-	ids, err := GetBaremetals(d.clients, state.Ip, state.ServerName, state.State, state.VpcId, state.Filter)
+	ids, err := GetBaremetals(ctx, d.clients, state.Ip, state.ServerName, state.State, state.VpcId, state.Filter)
 	if err != nil {
+		detail := client.GetDetailFromError(err)
 		resp.Diagnostics.AddError(
-			"Unable to Read Resource Group",
-			err.Error(),
+			"Unable to Read Baremetals",
+			"Could not read baremetal list: "+err.Error()+"\nReason: "+detail,
 		)
+		return
 	}
 
 	state.Ids = ids
@@ -129,8 +131,8 @@ func (d *baremetalBaremetalDataSources) Read(ctx context.Context, req datasource
 	}
 }
 
-func GetBaremetals(clients *client.SCPClient, ip types.String, serverName types.String, state types.String, vpcId types.String, filters []filter.Filter) ([]types.String, error) {
-	data, err := clients.Baremetal.GetBaremetalList(ip, serverName, state, vpcId)
+func GetBaremetals(ctx context.Context, clients *client.SCPClient, ip types.String, serverName types.String, state types.String, vpcId types.String, filters []filter.Filter) ([]types.String, error) {
+	data, err := clients.Baremetal.GetBaremetalList(ctx, ip, serverName, state, vpcId)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +155,7 @@ func GetBaremetals(clients *client.SCPClient, ip types.String, serverName types.
 		contents = filteredContents
 	}
 
-	var ids []types.String
+	ids := make([]types.String, 0)
 
 	// Map response body to model
 	for _, content := range contents {

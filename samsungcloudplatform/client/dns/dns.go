@@ -2,8 +2,8 @@ package dns
 
 import (
 	"context"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	"github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/dns/1.4"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	"github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/dns/1.4"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 

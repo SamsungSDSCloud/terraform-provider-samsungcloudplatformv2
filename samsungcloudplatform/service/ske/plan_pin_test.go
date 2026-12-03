@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/ske"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/ske"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -115,13 +115,16 @@ func nodepoolState(t *testing.T) ske.NodepoolResource {
 }
 
 // update plan as Terraform builds it: computed values not set in the configuration are unknown.
+// edit changes the configuration; nil keeps it as in state.
 func nodepoolUpdate(state ske.NodepoolResource, edit func(*ske.NodepoolResource)) (plan, config ske.NodepoolResource) {
 	config = state
 	config.Id = types.StringNull()
 	config.MinNodeCount = types.Int32Null()
 	config.MaxNodeCount = types.Int32Null()
 	config.Nodepool = types.ObjectNull(ske.Nodepool{}.AttributeTypes())
-	edit(&config)
+	if edit != nil {
+		edit(&config)
+	}
 
 	plan = config
 	plan.Id = state.Id

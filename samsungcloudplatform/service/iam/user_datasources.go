@@ -3,13 +3,14 @@ package iam
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/iam"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpsdkiam "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/iam/1.4"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/iam"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpsdkiam "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/iam/1.4"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -62,6 +63,7 @@ func (d *iamUserDataSources) Schema(_ context.Context, _ datasource.SchemaReques
 				Description: "Size (between 1 and 10000)\n" +
 					"  - example : 100",
 				Optional: true,
+				Computed: true,
 				Validators: []validator.Int32{
 					int32validator.Between(1, 10000),
 				},
@@ -70,13 +72,25 @@ func (d *iamUserDataSources) Schema(_ context.Context, _ datasource.SchemaReques
 				Description: "Page (between 0 and 10000)\n" +
 					"  - example : 0",
 				Optional: true,
+				Computed: true,
 				Validators: []validator.Int32{
 					int32validator.Between(0, 10000),
 				},
 			},
+			common.ToSnakeCase("TotalCount"): schema.Int32Attribute{
+				Description: "Total number of users.\n" +
+					"  - example : 20",
+				Computed: true,
+			},
 			common.ToSnakeCase("Sort"): schema.StringAttribute{
 				Description: "Sort order for results (e.g., 'createdAt,desc').\n" +
 					"  - example : 'createdAt,desc'",
+				Optional: true,
+				Computed: true,
+			},
+			common.ToSnakeCase("LoginId"): schema.StringAttribute{
+				Description: "Filter users by login ID.\n" +
+					"  - example : 'user01'",
 				Optional: true,
 			},
 			common.ToSnakeCase("Email"): schema.StringAttribute{
@@ -84,9 +98,24 @@ func (d *iamUserDataSources) Schema(_ context.Context, _ datasource.SchemaReques
 					"  - example : 'user@example.com'",
 				Optional: true,
 			},
+			common.ToSnakeCase("NationId"): schema.StringAttribute{
+				Description: "Filter users by nation ID.\n" +
+					"  - example : 'KR'",
+				Optional: true,
+			},
+			common.ToSnakeCase("PhoneNumber"): schema.StringAttribute{
+				Description: "Filter users by phone number.\n" +
+					"  - example : '010-1234-5678'",
+				Optional: true,
+			},
 			common.ToSnakeCase("UserName"): schema.StringAttribute{
 				Description: "Filter users by username.\n" +
 					"  - example : 'john.doe'",
+				Optional: true,
+			},
+			common.ToSnakeCase("ExcludeGroupId"): schema.StringAttribute{
+				Description: "Exclude users in this group.\n" +
+					"  - example : 'grp-1234567890abcdef'",
 				Optional: true,
 			},
 			common.ToSnakeCase("Type"): schema.StringAttribute{
@@ -332,6 +361,11 @@ func (d *iamUserDataSources) Read(ctx context.Context, req datasource.ReadReques
 		)
 		return
 	}
+
+	state.TotalCount = types.Int32Value(data.Count)
+	state.Page = types.Int32Value(data.Page)
+	state.Size = types.Int32Value(data.Size)
+	state.Sort = types.StringValue(strings.Join(data.Sort, ","))
 
 	// users
 	users, hasError := getUsers(ctx, data.Users)

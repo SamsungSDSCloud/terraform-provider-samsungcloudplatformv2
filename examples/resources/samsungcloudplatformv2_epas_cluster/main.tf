@@ -9,6 +9,7 @@ resource "samsungcloudplatformv2_epas_cluster" "cluster" {
   init_config_option      = var.init_config_option
   instance_groups         = var.instance_groups
   instance_name_prefix    = var.instance_name_prefix
+  local_subnet_id         = var.local_subnet_id
   name                    = var.name
   subnet_id               = var.subnet_id
   tags                    = var.tags

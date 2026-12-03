@@ -62,30 +62,25 @@ variable "id" {
   - example: 2024-05-17T00:23:17Z
 - `modified_by` (String) Modified by
   - example: YOUR RESOURCE'S MODIFIED_BY
-- `network_id` (String) Subnet ID
-  - example: YOUR RESOURCE'S NETWORK_ID
 - `os_type` (String) OS type
   - example: WINDOWS
 - `placement_group_name` (String) placement group name
   - example: pg-group
-- `policy_ip` (String) Policy IP
-  - example: 192.168.0.1
-- `private_nat_info` (Attributes) Private Nat Info
-  - example: {nat_id: 'YOUR RESOURCE'S NAT_ID', nat_ip: '192.170.2.10', nat_ip_id: 'YOUR RESOURCE'S NAT_IP_ID', state:'ACTIVE', static_nat_id: 'YOUR RESOURCE'S STATIC_NAT_ID} (see [below for nested schema](#nestedatt--private_nat_info))
 - `product_type_id` (String) Bare Metal Server scale ID
   - example: YOUR RESOURCE'S PRODUCT_TYPE_ID
-- `public_nat_info` (Attributes) Public Nat Info
-  - example: {nat_ip: '192.170.2.10', nat_ip_id: 'YOUR RESOURCE'S NAT_IP_ID', state: 'ACTIVE', static_nat_id:'YOUR RESOURCE'S STATIC_NAT_ID'} (see [below for nested schema](#nestedatt--public_nat_info))
 - `region_id` (String) Region ID
   - example: YOUR RESOURCE'S REGION_ID
 - `root_account` (String) Root Account
   - example: rootaccount
 - `server_name` (String) Bare Metal Server name
   - example: bmserver-001
+- `server_role` (String) Server role
+  - example: bm_standard
 - `server_type` (String) Bare Metal Server scale type
   - example: s1v8m32_metal
 - `state` (String) Bare Metal Server state
   - example: RUNNING
+- `subnet_info` (Attributes List) L3 subnet info per subnet role connected to the server (see [below for nested schema](#nestedatt--subnet_info))
 - `time_zone` (String) Time Zone
   - example: Asia/Seoul
 - `use_local_subnet` (Boolean) Use Local Subnet
@@ -108,14 +103,32 @@ Read-Only:
   - example: 192.168.0.2
 - `state` (String) LocalSubnet IP state
   - example: CREATING
+- `subnet_role_type` (String) Subnet role type
+  - example: lcsub-v
 - `vlan_id` (String) Vlan Id
   - example: YOUR RESOURCE'S VLAN_ID
 - `vni_role_name` (String) VNI Role Name
   - example: mgmtJ4dzQBo
 
 
-<a id="nestedatt--private_nat_info"></a>
-### Nested Schema for `private_nat_info`
+<a id="nestedatt--subnet_info"></a>
+### Nested Schema for `subnet_info`
+
+Read-Only:
+
+- `ip_address` (String) Subnet IP
+  - example: 192.168.0.1
+- `private_nat_info` (Attributes) Private Nat Info
+  - example: {nat_id: 'YOUR RESOURCE'S NAT_ID', nat_ip: '192.170.2.10', nat_ip_id: 'YOUR RESOURCE'S NAT_IP_ID', state:'ACTIVE', static_nat_id: 'YOUR RESOURCE'S STATIC_NAT_ID} (see [below for nested schema](#nestedatt--subnet_info--private_nat_info))
+- `public_nat_info` (Attributes) Public Nat Info
+  - example: {nat_ip: '192.170.2.10', nat_ip_id: 'YOUR RESOURCE'S NAT_IP_ID', state: 'ACTIVE', static_nat_id:'YOUR RESOURCE'S STATIC_NAT_ID'} (see [below for nested schema](#nestedatt--subnet_info--public_nat_info))
+- `subnet_id` (String) Subnet ID
+  - example: YOUR RESOURCE'S SUBNET_ID
+- `subnet_role_type` (String) Subnet role type
+  - example: srv-v
+
+<a id="nestedatt--subnet_info--private_nat_info"></a>
+### Nested Schema for `subnet_info.private_nat_info`
 
 Read-Only:
 
@@ -131,8 +144,8 @@ Read-Only:
   - example: YOUR RESOURCE'S STATIC_NAT_ID
 
 
-<a id="nestedatt--public_nat_info"></a>
-### Nested Schema for `public_nat_info`
+<a id="nestedatt--subnet_info--public_nat_info"></a>
+### Nested Schema for `subnet_info.public_nat_info`
 
 Read-Only:
 

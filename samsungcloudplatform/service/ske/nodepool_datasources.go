@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/ske"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/ske"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -41,6 +41,11 @@ func (d *skeNodepoolDataSources) Schema(_ context.Context, _ datasource.SchemaRe
 			common.ToSnakeCase("ClusterId"): schema.StringAttribute{
 				Description: "ClusterId\n  - example: 628a6c3f05454f2699da171a0c2f50b1",
 				Required:    true,
+			},
+			common.ToSnakeCase("NodepoolName"): schema.StringAttribute{
+				Description:         "Nodepool Name (partial match, contains). % and _ are matched as literal characters, not wildcards.\n  - example: test-nodepool",
+				MarkdownDescription: "Nodepool Name (partial match, contains). % and _ are matched as literal characters, not wildcards.\n  - example: test-nodepool",
+				Optional:            true,
 			},
 			common.ToSnakeCase("Nodepools"): schema.ListNestedAttribute{
 				Description: "A list of nodepool.",
@@ -138,6 +143,11 @@ func (d *skeNodepoolDataSources) Schema(_ context.Context, _ datasource.SchemaRe
 								},
 							},
 						},
+						"deletion_protection_enabled": schema.BoolAttribute{
+							Description:         "Deletion Protection Enabled\n  - example: false",
+							MarkdownDescription: "Deletion Protection Enabled\n  - example: false",
+							Computed:            true,
+						},
 					},
 				},
 			},
@@ -211,12 +221,13 @@ func (d *skeNodepoolDataSources) Read(ctx context.Context, req datasource.ReadRe
 				Description: types.StringValue(nodepool.ServerType.Description),
 				Id:          types.StringValue(nodepool.ServerType.Id),
 			},
-			Status: types.StringValue(nodepool.Status),
+			Status:   types.StringValue(nodepool.Status),
 			SubnetId: types.StringValue(nodepool.SubnetId),
 			VolumeType: ske.VolumeTypeSummary{
 				Id:   types.StringValue(nodepool.VolumeType.Id),
 				Name: types.StringValue(nodepool.VolumeType.Name),
 			},
+			DeletionProtectionEnabled: types.BoolValue(nodepool.DeletionProtectionEnabled),
 		}
 
 		state.Nodepools = append(state.Nodepools, nodepoolState)

@@ -5,8 +5,8 @@ import (
 	"math"
 	"strings"
 
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	servicewatch "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/servicewatch/1.5"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	servicewatch "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/servicewatch/1.6"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
@@ -23,7 +23,7 @@ func NewClient(config *scpsdk.Configuration) *Client {
 	}
 }
 
-func (client *Client) GetDashboardList(request DashboardDataSources) (*servicewatch.DashboardPageResponseV1Dot4, error) {
+func (client *Client) GetDashboardList(request DashboardDataSources) (*servicewatch.DashboardPageResponseV1Dot6, error) {
 	ctx := context.Background()
 	req := client.sdkClient.ServicewatchV1DashboardsAPIAPI.ListDashboards(ctx)
 
@@ -43,22 +43,33 @@ func (client *Client) GetDashboardList(request DashboardDataSources) (*servicewa
 	if !request.ServiceCode.IsNull() {
 		req = req.ServiceCode(request.ServiceCode.ValueString())
 	}
+	if !request.NamespaceCode.IsNull() {
+		req = req.NamespaceCode(request.NamespaceCode.ValueString())
+	}
+	if !request.SourceAccountId.IsNull() {
+		req = req.SourceAccountId(request.SourceAccountId.ValueString())
+	}
 
 	resp, _, err := req.Execute()
 	return resp, err
 }
 
-func (client *Client) GetDashboard(ctx context.Context, dashboardId string) (*servicewatch.DashboardDetailResponseV1Dot4, error) {
+// GetDashboard shows a dashboard. sourceAccountId is for a monitoring account reading a
+// source account's dashboard (Cross Account); leave it empty to read the current account.
+func (client *Client) GetDashboard(ctx context.Context, dashboardId string, sourceAccountId string) (*servicewatch.DashboardDetailResponseV1Dot6, error) {
 	req := client.sdkClient.ServicewatchV1DashboardsAPIAPI.ShowDashboard(ctx, dashboardId)
+	if sourceAccountId != "" {
+		req = req.SourceAccountId(sourceAccountId)
+	}
 
 	resp, _, err := req.Execute()
 	return resp, err
 }
 
-func (client *Client) CreateDashboard(ctx context.Context, request DashboardResource) (*servicewatch.DashboardDetailResponseV1Dot1, error) {
+func (client *Client) CreateDashboard(ctx context.Context, request DashboardResource) (*servicewatch.DashboardSaveResponseV1Dot6, error) {
 	req := client.sdkClient.ServicewatchV1DashboardsAPIAPI.CreateDashboard(ctx)
 
-	req = req.DashboardCreationRequest(servicewatch.DashboardCreationRequest{
+	req = req.DashboardCreationRequestV1Dot6(servicewatch.DashboardCreationRequestV1Dot6{
 		Name:    request.Name.ValueString(),
 		Widgets: convertWidgets(request.Widgets),
 	})
@@ -67,10 +78,10 @@ func (client *Client) CreateDashboard(ctx context.Context, request DashboardReso
 	return resp, err
 }
 
-func (client *Client) UpdateDashboard(ctx context.Context, dashboardId string, request DashboardResource) (*servicewatch.DashboardDetailResponseV1Dot1, error) {
+func (client *Client) UpdateDashboard(ctx context.Context, dashboardId string, request DashboardResource) (*servicewatch.DashboardSaveResponseV1Dot6, error) {
 	req := client.sdkClient.ServicewatchV1DashboardsAPIAPI.SetDashboard(ctx, dashboardId)
 
-	req = req.DashboardUpdateRequest(servicewatch.DashboardUpdateRequest{
+	req = req.DashboardUpdateRequestV1Dot6(servicewatch.DashboardUpdateRequestV1Dot6{
 		Name:    *servicewatch.NewNullableString(request.Name.ValueStringPointer()),
 		Widgets: convertWidgets(request.Widgets),
 	})
@@ -99,7 +110,7 @@ func (client *Client) GetLogGroupList(ctx context.Context, request LogGroupDataS
 		req = req.Ids(toStringSlice(request.Ids))
 	}
 	if len(request.RetentionPeriods) > 0 {
-		req = req.RetentionPeriods(toInt32Slice(request.RetentionPeriods))
+		req = req.RetentionPeriods(toInt32PointerSlice(request.RetentionPeriods))
 	}
 
 	resp, _, err := req.Execute()
@@ -195,12 +206,12 @@ func (client *Client) CreateAlert(ctx context.Context, request AlertResource) (*
 		Dimensions:        convertAlertDimension(ctx, request.Dimensions),
 		Period:            request.Period.ValueInt32(),
 		Statistic:         servicewatch.StatisticEnum(request.Statistic.ValueString()),
-		EvaluationCount:   request.EvaluationCount.ValueInt32Pointer(),
+		EvaluationCount:   optionalInt32Pointer(request.EvaluationCount),
 		Threshold:         nullableFloat32(request.Threshold),
 		UpperBound:        nullableFloat32(request.UpperBound),
 		LowerBound:        nullableFloat32(request.LowerBound),
 		Operator:          servicewatch.OperatorEnum(request.Operator.ValueString()),
-		ViolationCount:    request.ViolationCount.ValueInt32Pointer(),
+		ViolationCount:    optionalInt32Pointer(request.ViolationCount),
 		MissingDataOption: *servicewatch.NewNullableMissingDataOptionEnum(&missingData),
 		Recipients:        convertRecipients(recipientIds, request.RecipientType),
 		Tags:              convertAlertTag(request.Tags),
@@ -229,25 +240,26 @@ func (client *Client) UpdateAlertDescription(ctx context.Context, alertId string
 	return resp, err
 }
 
-func (client *Client) UpdateAlert(ctx context.Context, alertId string, request AlertResource) (*servicewatch.AlertSetResponseV1Dot3, error) {
+func (client *Client) UpdateAlert(ctx context.Context, alertId string, request AlertResource) (*servicewatch.AlertSetResponseV1Dot6, error) {
 	req := client.sdkClient.ServicewatchV1AlertsAPIsAPI.SetAlert(ctx, alertId)
 
 	missingData := servicewatch.MissingDataOptionEnum(request.MissingDataOption.ValueString())
 	level := servicewatch.AlertLevelEnum(request.Level.ValueString())
 
-	req = req.AlertSetRequest(servicewatch.AlertSetRequest{
+	req = req.AlertSetRequestV1Dot6(servicewatch.AlertSetRequestV1Dot6{
+		Name:              nullableString(request.Name),
 		Level:             level,
 		NamespaceId:       request.NamespaceId.ValueString(),
 		MetricId:          request.MetricId.ValueString(),
 		Dimensions:        convertAlertDimension(ctx, request.Dimensions),
 		Period:            request.Period.ValueInt32(),
 		Statistic:         servicewatch.StatisticEnum(request.Statistic.ValueString()),
-		EvaluationCount:   request.EvaluationCount.ValueInt32Pointer(),
+		EvaluationCount:   optionalInt32Pointer(request.EvaluationCount),
 		Threshold:         nullableFloat32(request.Threshold),
 		UpperBound:        nullableFloat32(request.UpperBound),
 		LowerBound:        nullableFloat32(request.LowerBound),
 		Operator:          servicewatch.OperatorEnum(request.Operator.ValueString()),
-		ViolationCount:    request.ViolationCount.ValueInt32Pointer(),
+		ViolationCount:    optionalInt32Pointer(request.ViolationCount),
 		MissingDataOption: *servicewatch.NewNullableMissingDataOptionEnum(&missingData),
 	})
 	resp, _, err := req.Execute()
@@ -283,7 +295,7 @@ func (client *Client) GetMetrics(ctx context.Context, namespaceName string, metr
 	req := client.sdkClient.ServicewatchV1MetricsAPIsAPI.ListMetricInfos(ctx)
 	nullableMetricName := servicewatch.NewNullableString(&metricName)
 
-	req = req.MetricSearchRequestV1Dot1(servicewatch.MetricSearchRequestV1Dot1{
+	req = req.MetricSearchRequestV1Dot6(servicewatch.MetricSearchRequestV1Dot6{
 		MetricName: *nullableMetricName,
 		Namespaces: []servicewatch.SearchOptionNamespaceDtoV1Dot1{
 			{
@@ -349,18 +361,18 @@ func (client *Client) DeleteEventRule(ctx context.Context, eventRuleIds []string
 	return resp, err
 }
 
-func convertWidgets(widgets types.List) []servicewatch.WidgetDTO {
+func convertWidgets(widgets types.List) []servicewatch.WidgetRequestDtoV1Dot6 {
 	if widgets.IsNull() || widgets.IsUnknown() {
-		return []servicewatch.WidgetDTO{}
+		return []servicewatch.WidgetRequestDtoV1Dot6{}
 	}
 
 	var items []Widget
 	widgets.ElementsAs(context.Background(), &items, false)
 
-	widgetList := make([]servicewatch.WidgetDTO, len(items))
+	widgetList := make([]servicewatch.WidgetRequestDtoV1Dot6, len(items))
 	for i, v := range items {
 		properties := convertProperties(v.Properties)
-		widgetList[i] = servicewatch.WidgetDTO{
+		widgetList[i] = servicewatch.WidgetRequestDtoV1Dot6{
 			Type:       v.Type.ValueString(),
 			Width:      nullableInt32Value(v.Width),
 			Height:     nullableInt32Value(v.Height),
@@ -371,15 +383,15 @@ func convertWidgets(widgets types.List) []servicewatch.WidgetDTO {
 	return widgetList
 }
 
-func convertProperties(property types.Object) servicewatch.PropertiesDTO {
+func convertProperties(property types.Object) servicewatch.PropertiesRequestDtoV1Dot6 {
 	if property.IsNull() || property.IsUnknown() {
-		return servicewatch.PropertiesDTO{}
+		return servicewatch.PropertiesRequestDtoV1Dot6{}
 	}
 
 	var p Properties
 	property.As(context.Background(), &p, basetypes.ObjectAsOptions{})
 
-	return servicewatch.PropertiesDTO{
+	return servicewatch.PropertiesRequestDtoV1Dot6{
 		Title:         p.Title.ValueString(),
 		Stacked:       nullableBoolValue(p.Stacked),
 		View:          p.View.ValueString(),
@@ -389,24 +401,25 @@ func convertProperties(property types.Object) servicewatch.PropertiesDTO {
 	}
 }
 
-func convertMetrics(metrics types.List) []servicewatch.MetricDTO {
+func convertMetrics(metrics types.List) []servicewatch.MetricRequestDtoV1Dot6 {
 	if metrics.IsNull() || metrics.IsUnknown() {
-		return []servicewatch.MetricDTO{}
+		return []servicewatch.MetricRequestDtoV1Dot6{}
 	}
 
 	var items []Metric
 	metrics.ElementsAs(context.Background(), &items, false)
 
-	metricList := make([]servicewatch.MetricDTO, len(items))
+	metricList := make([]servicewatch.MetricRequestDtoV1Dot6, len(items))
 	for i, v := range items {
-		metricList[i] = servicewatch.MetricDTO{
-			Name:          v.Name.ValueString(),
-			NamespaceName: v.NamespaceName.ValueString(),
-			DisplayName:   v.DisplayName.ValueString(),
-			Color:         v.Color.ValueString(),
-			Dimensions:    convertDimensions(v.Dimensions),
-			Period:        v.Period.ValueInt32(),
-			StatisticType: v.StatisticType.ValueString(),
+		metricList[i] = servicewatch.MetricRequestDtoV1Dot6{
+			Name:            v.Name.ValueString(),
+			NamespaceName:   v.NamespaceName.ValueString(),
+			DisplayName:     v.DisplayName.ValueString(),
+			Color:           v.Color.ValueString(),
+			Dimensions:      convertDimensions(v.Dimensions),
+			Period:          v.Period.ValueInt32(),
+			StatisticType:   v.StatisticType.ValueString(),
+			SourceAccountId: nullableString(v.SourceAccountId),
 		}
 	}
 	return metricList
@@ -438,10 +451,14 @@ func toStringSlice(items []types.String) []string {
 	return result
 }
 
-func toInt32Slice(items []types.Int32) []int32 {
-	result := make([]int32, len(items))
-	for i, v := range items {
-		result[i] = v.ValueInt32()
+func toInt32PointerSlice(items []types.Int32) []*int32 {
+	result := make([]*int32, 0, len(items))
+	for _, v := range items {
+		if v.IsNull() || v.IsUnknown() {
+			continue
+		}
+		value := v.ValueInt32()
+		result = append(result, &value)
 	}
 	return result
 }
@@ -505,6 +522,13 @@ func nullableInt32(v types.Int32) servicewatch.NullableInt32 {
 	}
 	val := v.ValueInt32()
 	return *servicewatch.NewNullableInt32(&val)
+}
+
+func optionalInt32Pointer(v types.Int32) *int32 {
+	if v.IsNull() || v.IsUnknown() {
+		return nil
+	}
+	return v.ValueInt32Pointer()
 }
 
 func nullableInt32Value(v types.Int32) int32 {

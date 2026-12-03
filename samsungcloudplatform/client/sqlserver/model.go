@@ -1,12 +1,9 @@
 package sqlserver
 
 import (
-	"context"
-
-	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
 )
 
 const ServiceType = "scp-sqlserver"
@@ -41,6 +38,7 @@ type ClusterResource struct {
 	Name                 types.String       `tfsdk:"name"`
 	ServiceState         types.String       `tfsdk:"service_state"`
 	SubnetId             types.String       `tfsdk:"subnet_id"`
+	LocalSubnetId        types.String       `tfsdk:"local_subnet_id"`
 	Tags                 types.Map          `tfsdk:"tags"`
 	Timezone             types.String       `tfsdk:"timezone"`
 	VipPublicIpId        types.String       `tfsdk:"vip_public_ip_id"`
@@ -140,6 +138,7 @@ type ClusterDetail struct {
 	InitConfigOption          *InitConfigOptionResponse `tfsdk:"init_config_option"`
 	InstanceCount             types.Int32               `tfsdk:"instance_count"`
 	InstanceGroups            []database.InstanceGroup  `tfsdk:"instance_groups"`
+	LocalSubnetId             types.String              `tfsdk:"local_subnet_id"`
 	MaintenanceOption         *MaintenanceOption        `tfsdk:"maintenance_option"`
 	Name                      types.String              `tfsdk:"name"`
 	ProductType               types.String              `tfsdk:"product_type"`
@@ -156,13 +155,9 @@ type ClusterDetail struct {
 	ModifiedBy                types.String              `tfsdk:"modified_by"`
 	ServiceWatchLogCollection types.Bool                `tfsdk:"service_watch_log_collection"`
 	OriginClusterId           types.String              `tfsdk:"origin_cluster_id"`
-}
-
-// -------------------- Handler -------------------- //
-
-type UpdateHandler struct {
-	Fields  []string
-	Handler func(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) error
+	ProductImageType          types.String              `tfsdk:"product_image_type"`
+	VipPublicIpAddress        types.String              `tfsdk:"vip_public_ip_address"`
+	DbaasEngineVersionName    types.String              `tfsdk:"dbaas_engine_version_name"`
 }
 
 // --------------- Engine Version ------------ //

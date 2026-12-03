@@ -29,6 +29,9 @@ output "ids" {
   value = data.samsungcloudplatformv2_vpn_vpn_tunnels.ids.ids
 }
 
+output "vpn_tunnels" {
+  value = data.samsungcloudplatformv2_vpn_vpn_tunnels.ids.vpn_tunnels
+}
 
 variable "size" {
   type    = number
@@ -88,3 +91,69 @@ variable "vpn_gateway_name" {
 
 - `ids` (List of String) Vpn Tunnel Id List.
   - example: ['YOUR RESOURCE'S IDS']
+- `vpn_tunnels` (Attributes List) List of VPN Tunnels (see [below for nested schema](#nestedatt--vpn_tunnels))
+
+<a id="nestedatt--vpn_tunnels"></a>
+### Nested Schema for `vpn_tunnels`
+
+Read-Only:
+
+- `account_id` (String) The account ID associated with the resource.
+  - example: YOUR RESOURCE'S ACCOUNT_ID
+- `created_at` (String) The timestamp when the resource was created in ISO 8601 format.
+  - example: 2024-05-17T00:23:17Z
+- `created_by` (String) The user ID that created the resource.
+  - example: YOUR RESOURCE'S CREATED_BY
+- `description` (String) A brief explanation or note about this resource.
+  - example: Example Description for VPN Tunnel
+- `id` (String) The unique identifier of the resource.
+  - example: YOUR RESOURCE'S ID
+- `modified_at` (String) The timestamp when the resource was last modified in ISO 8601 format.
+  - example: 2024-05-17T00:23:17Z
+- `modified_by` (String) The user ID that modified the resource.
+  - example: YOUR RESOURCE'S MODIFIED_BY
+- `name` (String) The name of the resource.
+  - example: ExampleVpnTunnel1
+- `phase1` (Attributes) The IKE phase 1 negotiation settings of the VPN tunnel. (see [below for nested schema](#nestedatt--vpn_tunnels--phase1))
+- `phase2` (Attributes) The IKE phase 2 negotiation settings of the VPN tunnel. (see [below for nested schema](#nestedatt--vpn_tunnels--phase2))
+- `state` (String) The current state of the resource.
+  - valid: ACTIVE | ERROR | CREATING | EDITING | DELETING
+  - example: ACTIVE
+- `vpc_id` (String) The identifier of the VPC that the resource belongs to.
+  - example: YOUR RESOURCE'S VPC_ID
+- `vpc_name` (String) The name of the VPC that the resource belongs to.
+  - example: ExampleVPC1
+- `vpn_gateway_id` (String) The identifier of the VPN gateway that the resource belongs to.
+  - example: YOUR RESOURCE'S VPN_GATEWAY_ID
+- `vpn_gateway_ip_address` (String) The IP address of the VPN gateway.
+  - example: 123.0.0.1
+- `vpn_gateway_name` (String) The name of the VPN gateway that the resource belongs to.
+  - example: ExampleVpnGW1
+
+<a id="nestedatt--vpn_tunnels--phase1"></a>
+### Nested Schema for `vpn_tunnels.phase1`
+
+Read-Only:
+
+- `dpd_retry_interval` (Number) The Dead Peer Detection retry interval in seconds.
+  - example: 60
+- `ike_version` (Number) The IKE (Internet Key Exchange) protocol version.
+  - example: 2
+- `life_time` (Number) The lifetime of the IKE phase 1 security association in seconds.
+  - example: 86400
+- `peer_gateway_ip` (String) The IP address of the peer VPN gateway.
+  - example: 123.0.0.2
+
+
+<a id="nestedatt--vpn_tunnels--phase2"></a>
+### Nested Schema for `vpn_tunnels.phase2`
+
+Read-Only:
+
+- `life_time` (Number) The lifetime of the IKE phase 2 security association in seconds.
+  - example: 43200
+- `perfect_forward_secrecy` (String) The Perfect Forward Secrecy setting for IKE phase 2.
+  - valid: ENABLE | DISABLE
+  - example: ENABLE
+- `remote_subnets` (List of String) The list of remote subnets for IKE phase 2.
+  - example: ["10.1.1.0/24", "10.1.2.0/24", "10.1.3.0/24"]

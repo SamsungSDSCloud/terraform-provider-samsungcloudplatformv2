@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/eventstreams"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/eventstreams"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -152,6 +152,16 @@ func (d *eventstreamsClusterDataSource) Schema(_ context.Context, _ datasource.S
 												MarkdownDescription: "Volume type\n  - example: SSD",
 												Computed:            true,
 											},
+											common.ToSnakeCase("MaxIops"): schema.Int32Attribute{
+												Description:         "Maximum IOPS\n  - example: 5000",
+												MarkdownDescription: "Maximum IOPS\n  - example: 5000",
+												Computed:            true,
+											},
+											common.ToSnakeCase("MaxThroughput"): schema.Int32Attribute{
+												Description:         "Maximum throughput (MB/s)\n  - example: 250",
+												MarkdownDescription: "Maximum throughput (MB/s)\n  - example: 250",
+												Computed:            true,
+											},
 										},
 									},
 								},
@@ -178,6 +188,16 @@ func (d *eventstreamsClusterDataSource) Schema(_ context.Context, _ datasource.S
 											common.ToSnakeCase("PublicIpId"): schema.StringAttribute{
 												Description:         "Public IP ID\n  - example: 90a68b14850741598ecacd0eb190873e",
 												MarkdownDescription: "Public IP ID\n  - example: 90a68b14850741598ecacd0eb190873e",
+												Computed:            true,
+											},
+											common.ToSnakeCase("ZoneName"): schema.StringAttribute{
+												Description:         "Zone name\n  - example: kr-west1-a",
+												MarkdownDescription: "Zone name\n  - example: kr-west1-a",
+												Computed:            true,
+											},
+											common.ToSnakeCase("LocalIpAddress"): schema.StringAttribute{
+												Description:         "Local IP address\n  - example: 10.0.0.1",
+												MarkdownDescription: "Local IP address\n  - example: 10.0.0.1",
 												Computed:            true,
 											},
 										},
@@ -337,7 +357,7 @@ func (d *eventstreamsClusterDataSource) Read(ctx context.Context, req datasource
 
 	var initConfigOption = &eventstreams.InitConfigOptionBase{
 		BrokerPort:    types.Int32PointerValue(data.InitConfigOption.BrokerPort),
-		ZookeeperPort: types.Int32PointerValue(data.InitConfigOption.ZookeeperPort),
+		ZookeeperPort: types.Int32PointerValue(data.InitConfigOption.ZookeeperPort.Get()),
 	}
 
 	var InstanceGroups []database.InstanceGroup
@@ -345,11 +365,13 @@ func (d *eventstreamsClusterDataSource) Read(ctx context.Context, req datasource
 		var BlockStorage []database.BlockStorageGroup
 		for _, blockStorage := range instanceGroup.BlockStorageGroups {
 			BlockStorage = append(BlockStorage, database.BlockStorageGroup{
-				Id:         types.StringValue(blockStorage.Id),
-				Name:       types.StringValue(blockStorage.Name),
-				RoleType:   types.StringValue(string(blockStorage.RoleType)),
-				SizeGb:     types.Int32Value(blockStorage.SizeGb),
-				VolumeType: types.StringValue(string(blockStorage.VolumeType)),
+				Id:            types.StringValue(blockStorage.Id),
+				Name:          types.StringValue(blockStorage.Name),
+				RoleType:      types.StringValue(string(blockStorage.RoleType)),
+				SizeGb:        types.Int32Value(blockStorage.SizeGb),
+				VolumeType:    types.StringValue(string(blockStorage.VolumeType)),
+				MaxIops:       types.Int32PointerValue(blockStorage.MaxIops.Get()),
+				MaxThroughput: types.Int32PointerValue(blockStorage.MaxThroughput.Get()),
 			})
 		}
 
@@ -360,6 +382,7 @@ func (d *eventstreamsClusterDataSource) Read(ctx context.Context, req datasource
 				RoleType:         types.StringValue(string(instance.RoleType)),
 				ServiceIpAddress: types.StringPointerValue(instance.ServiceIpAddress.Get()),
 				PublicIpId:       types.StringPointerValue(instance.PublicIpId.Get()),
+				ZoneName:         types.StringPointerValue(instance.Zone.Get()),
 			})
 		}
 
@@ -391,6 +414,7 @@ func (d *eventstreamsClusterDataSource) Read(ctx context.Context, req datasource
 		AccountId:                 types.StringValue(data.AccountId),
 		AllowableIpAddresses:      allowableIpAddresses,
 		DbaasEngine:               types.StringValue(data.DbaasEngine),
+		DbaasEngineVersionName:    types.StringValue(data.DbaasEngineVersionName),
 		IsCombined:                types.BoolPointerValue(data.IsCombined.Get()),
 		Id:                        types.StringValue(data.Id),
 		InitConfigOption:          initConfigOption,
@@ -399,6 +423,7 @@ func (d *eventstreamsClusterDataSource) Read(ctx context.Context, req datasource
 		MaintenanceOption:         MaintenanceOption,
 		Name:                      types.StringValue(data.Name),
 		NatEnabled:                types.BoolPointerValue(data.NatEnabled.Get()),
+		ProductImageType:          types.StringValue(data.ProductImageType),
 		ProductType:               types.StringValue(string(data.ProductType)),
 		RoleType:                  types.StringPointerValue((*string)(data.RoleType.Get())),
 		ServiceState:              types.StringValue(string(data.ServiceState)),

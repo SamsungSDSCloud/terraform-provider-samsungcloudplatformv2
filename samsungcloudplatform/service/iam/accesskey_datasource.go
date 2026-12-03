@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/iam"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/iam"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -70,6 +70,24 @@ func (d *iamAccessKeyDataSource) Schema(_ context.Context, _ datasource.SchemaRe
 			common.ToSnakeCase("AccountId"): schema.StringAttribute{
 				Description: "Account ID to filter access keys.\n" +
 					"  - example : '123456789012'",
+				Optional: true,
+			},
+			common.ToSnakeCase("WithCount"): schema.BoolAttribute{
+				Description: "Whether to include the total count of access keys in the response.\n" +
+					"  - example : true",
+				Optional: true,
+			},
+			common.ToSnakeCase("AccessKeyType"): schema.StringAttribute{
+				Description: "Type of access key to filter by.\n" +
+					"  - example : 'PERMANENT' | 'TEMPORARY' | 'SECRET_VAULT_TEMPORARY'",
+				Optional: true,
+				Validators: []validator.String{
+					stringvalidator.OneOf("PERMANENT", "TEMPORARY", "SECRET_VAULT_TEMPORARY"),
+				},
+			},
+			common.ToSnakeCase("ParentAccessKeyId"): schema.StringAttribute{
+				Description: "Parent access key ID to filter derived access keys.\n" +
+					"  - example : '12345678-1234-1234-1234-1234567890ab'",
 				Optional: true,
 			},
 			common.ToSnakeCase("AccessKeys"): schema.ListNestedAttribute{

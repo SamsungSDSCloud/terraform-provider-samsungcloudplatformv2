@@ -36,3 +36,4 @@ category:
   vpc_transit_gateway_uplink_rule: VPC
   vpc_cidr: VPC
   vpc_subnet_vip_port: VPC
+  vpc_vpc_endpoint_connectable_resources: VPC

@@ -80,9 +80,8 @@ variable "zone" {
 - `protocol` (String) Protocol 
   - example : 'NFS' 
   - pattern: `^(NFS|CIFS)$`
-- `type_name` (String) Volume Type Name 
-  - example : 'HDD' 
-  - pattern: `^(HDD|SSD|HighPerformanceSSD)$`
+- `type_name` (String) Volume Type Name. Available values (e.g. HDD, SSD, HighPerformanceSSD) depend on the environment and product, and are validated by the server at apply time, not at plan time. 
+  - example : 'HDD'
 - `zone` (String) Zone 
   - example : 'kr-west1-a'
 
@@ -95,12 +94,9 @@ variable "zone" {
   - pattern: `^(?=.*[a-zA-Z])(?=.*\d)(?=.*[!#&\'*+,-.:;<=>?@^_`~/|])[a-zA-Z\d!#&\'*+,-.:;<=>?@^_`~/|]{6,20}$`
 - `file_unit_recovery_enabled` (Boolean) File Unit Recovery Enabled 
   - example : true
-- `path` (String) Volume Mount Path 
-  - example : 'xxx.xx.xxx.xxx'
 - `tags` (Map of String) A map of key-value pairs representing tags for the resource.
   - Keys must be a maximum of 128 characters.
   - Values must be a maximum of 256 characters.
-- `usage` (Number) The current usage of the volume in GiB.
 
 ### Read-Only
 
@@ -116,6 +112,9 @@ variable "zone" {
   - example: YOUR RESOURCE'S ID
 - `name_uuid` (String) The unique system-assigned name (UUID format) for the volume. 
   - example : 'my_volume_2m060u'
+- `path` (String) Volume Mount Path 
+  - example : 'xxx.xx.xxx.xxx'
 - `purpose` (String) The designated purpose or workload type of the volume (e.g., general, backup). 
   - example : 'none'
 - `state` (String) The current lifecycle state of the volume. Valid values: creating, available, error, deleting.
+- `usage` (Number) The current usage of the volume in GiB.

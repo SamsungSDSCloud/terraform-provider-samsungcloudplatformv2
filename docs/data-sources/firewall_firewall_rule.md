@@ -17,7 +17,6 @@ provider "samsungcloudplatformv2" {
 
 data "samsungcloudplatformv2_firewall_firewall_rule" "firewall_rule" {
   id = var.id
-  firewall_id = var.firewall_id
 }
 
 
@@ -29,10 +28,6 @@ output "firewall_rule" {
 variable "id" {
   type    = string
   default = "ENTER YOUR RESOURCE'S ID"
-}
-variable "firewall_id" {
-  type    = string
-  default = "ENTER YOUR RESOURCE'S FIREWALL_ID"
 }
 ```
 

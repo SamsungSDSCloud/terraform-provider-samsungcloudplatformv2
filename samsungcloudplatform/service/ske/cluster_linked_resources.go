@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/ske"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpske "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/ske/1.6"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/ske"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpske "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/ske/1.7"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -297,6 +297,23 @@ func convertLinkedResourcesFromSDK(sdkResources []scpske.LinkedResource) []ske.L
 			Id:   types.StringValue(lr.Id),
 			Name: types.StringValue(lr.Name),
 			Type: types.StringValue(lr.Type),
+		}
+	}
+
+	return result
+}
+
+// convertDeletionProtectedNodepoolsFromSDK converts SDK DeletionProtectedNodepool models to client DeletionProtectedNodepool models (v1.7).
+func convertDeletionProtectedNodepoolsFromSDK(sdkNodepools []scpske.DeletionProtectedNodepool) []ske.DeletionProtectedNodepool {
+	if sdkNodepools == nil {
+		return nil
+	}
+	result := make([]ske.DeletionProtectedNodepool, len(sdkNodepools))
+
+	for i, np := range sdkNodepools {
+		result[i] = ske.DeletionProtectedNodepool{
+			Id:   types.StringValue(np.Id),
+			Name: types.StringValue(np.Name),
 		}
 	}
 

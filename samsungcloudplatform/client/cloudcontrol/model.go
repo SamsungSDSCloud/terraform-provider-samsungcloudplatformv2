@@ -3,7 +3,7 @@ package cloudcontrol
 import (
 	"context"
 
-	"github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/cloudcontrol/1.2"
+	"github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/cloudcontrol/1.2"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"

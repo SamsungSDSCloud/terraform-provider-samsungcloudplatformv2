@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"io"
 
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpske "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/ske/1.6"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpske "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/ske/1.7"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -25,7 +25,7 @@ func NewClient(config *scpsdk.Configuration) *Client {
 
 //------------ Cluster -------------------//
 
-func (client *Client) GetClusterList(ctx context.Context, request ClusterDataSourceIds) (*scpske.ClusterListResponseV1Dot6, error) {
+func (client *Client) GetClusterList(ctx context.Context, request ClusterDataSourceIds) (*scpske.ClusterListResponseV1Dot7, error) {
 	req := client.sdkClient.SkeV1ClustersApiAPI.ListClusters(ctx)
 	if request.Size != nil {
 		req = req.Size(*request.Size)
@@ -98,7 +98,7 @@ func (client *Client) DeleteCluster(ctx context.Context, clusterId string) (*scp
 	return resp, err
 }
 
-func (client *Client) GetCluster(ctx context.Context, clusterId string) (*scpske.ClusterShowResponseV1Dot6, int, error) {
+func (client *Client) GetCluster(ctx context.Context, clusterId string) (*scpske.ClusterShowResponseV1Dot7, int, error) {
 	req := client.sdkClient.SkeV1ClustersApiAPI.ShowCluster(ctx, clusterId)
 
 	resp, httpResponse, err := req.Execute()
@@ -106,6 +106,14 @@ func (client *Client) GetCluster(ctx context.Context, clusterId string) (*scpske
 		return nil, 0, err
 	}
 	return resp, httpResponse.StatusCode, err
+}
+
+func (client *Client) CheckClusterNameDuplication(ctx context.Context, name string) (*scpske.ClusterNameDuplicationResponse, error) {
+	req := client.sdkClient.SkeV1ClustersApiAPI.CheckClusterNameDuplication(ctx)
+	req = req.Name(name)
+
+	resp, _, err := req.Execute()
+	return resp, err
 }
 
 func (client *Client) UpgradeCluster(ctx context.Context, clusterId string, request ClusterResource) (*scpske.ClusterSetResponse, error) {
@@ -214,17 +222,22 @@ func (client *Client) GetKubernetesVersionList(ctx context.Context) (*scpske.Kub
 
 //------------ Nodepool -------------------//
 
-func (client *Client) GetNodePoolList(ctx context.Context, request NodepoolDataSources) (*scpske.NodepoolListResponseV1Dot6, error) {
+func (client *Client) GetNodePoolList(ctx context.Context, request NodepoolDataSources) (*scpske.NodepoolListResponseV1Dot7, error) {
 	req := client.sdkClient.SkeV1NodepoolsApiAPI.ListNodepools(ctx, request.ClusterId.ValueString())
+
+	// v1.7: nodepool_name filter (partial match). Only send when set to avoid empty-string filtering.
+	if !request.NodepoolName.IsNull() && request.NodepoolName.ValueString() != "" {
+		req = req.NodepoolName(request.NodepoolName.ValueString())
+	}
 
 	resp, _, err := req.Execute()
 	return resp, err
 }
 
-func (client *Client) CreateNodepool(ctx context.Context, request NodepoolResource) (*scpske.NodepoolShowResponseV1Dot5, error) {
+func (client *Client) CreateNodepool(ctx context.Context, request NodepoolResource) (*scpske.NodepoolShowResponseV1Dot7, error) {
 	req := client.sdkClient.SkeV1NodepoolsApiAPI.CreateNodepool(ctx)
 
-	req = req.NodepoolCreateRequestV1Dot5(scpske.NodepoolCreateRequestV1Dot5{
+	req = req.NodepoolCreateRequestV1Dot7(scpske.NodepoolCreateRequestV1Dot7{
 		Name:                request.Name.ValueString(),
 		ClusterId:           request.ClusterId.ValueString(),
 		CustomImageId:       *scpske.NewNullableString(request.CustomImageId.ValueStringPointer()),
@@ -251,6 +264,7 @@ func (client *Client) CreateNodepool(ctx context.Context, request NodepoolResour
 		PreferredIps:        *scpske.NewNullableString(request.PreferredIps.ValueStringPointer()),      // v1.5
 		SubnetId:            *scpske.NewNullableString(request.SubnetId.ValueStringPointer()),          // v1.5
 		Zone:                *scpske.NewNullableString(request.Zone.ValueStringPointer()),              // v1.5
+		DeletionProtectionEnabled: request.DeletionProtectionEnabled.ValueBoolPointer(),                // v1.7
 	})
 
 	resp, _, err := req.Execute()
@@ -324,16 +338,26 @@ func (client *Client) DeleteNodepool(ctx context.Context, nodepoolId string) (*s
 	return resp, err
 }
 
-func (client *Client) GetNodepool(ctx context.Context, nodepoolId string) (*scpske.NodepoolShowResponseV1Dot5, int, error) {
+func (client *Client) GetNodepool(ctx context.Context, nodepoolId string) (*scpske.NodepoolShowResponseV1Dot7, int, error) {
 	req := client.sdkClient.SkeV1NodepoolsApiAPI.ShowNodepool(ctx, nodepoolId)
 
 	resp, httpResponse, err := req.Execute()
+	if httpResponse == nil {
+		return nil, 0, err
+	}
 	return resp, httpResponse.StatusCode, err
 }
 
-func (client *Client) CheckNodepoolList(ctx context.Context, clusterId string) (*scpske.NodepoolListResponseV1Dot6, error) {
+func (client *Client) CheckNodepoolList(ctx context.Context, clusterId string) (*scpske.NodepoolListResponseV1Dot7, error) {
 	req := client.sdkClient.SkeV1NodepoolsApiAPI.ListNodepools(ctx, clusterId)
 
+	resp, _, err := req.Execute()
+	return resp, err
+}
+
+func (client *Client) CheckNodepoolNameDuplication(ctx context.Context, clusterId, name string) (*scpske.NodepoolNameDuplicationResponse, error) {
+	req := client.sdkClient.SkeV1NodepoolsApiAPI.CheckNodepoolNameDuplication(ctx, clusterId)
+	req = req.Name(name)
 	resp, _, err := req.Execute()
 	return resp, err
 }
@@ -525,6 +549,35 @@ func (client *Client) SetNodepoolPreferredIps(ctx context.Context, nodepoolId st
 	return resp, err
 }
 
+// SetNodepoolSecurityGroups calls PUT /v1/nodepools/{nodepool_id}/security-groups with the
+// given security group IDs. Returns AsyncResponse; the caller must wait for the nodepool
+// to return to Running.
+func (client *Client) SetNodepoolSecurityGroups(ctx context.Context, nodepoolId string, securityGroupIds []string) (*scpske.AsyncResponse, error) {
+	req := client.sdkClient.SkeV1NodepoolsApiAPI.SetNodepoolSecurityGroups(ctx, nodepoolId)
+	req = req.NodepoolSecurityGroupsSetRequest(scpske.NodepoolSecurityGroupsSetRequest{
+		SecurityGroupIds: securityGroupIds,
+	})
+
+	resp, _, err := req.Execute()
+	return resp, err
+}
+
+// ClearNodepoolSecurityGroups clears the nodepool security group list by sending an empty
+// slice. Returns httpStatus so callers can tolerate 404 (nodepool already deleted).
+func (client *Client) ClearNodepoolSecurityGroups(ctx context.Context, nodepoolId string) (*scpske.AsyncResponse, int, error) {
+	req := client.sdkClient.SkeV1NodepoolsApiAPI.SetNodepoolSecurityGroups(ctx, nodepoolId)
+	req = req.NodepoolSecurityGroupsSetRequest(scpske.NodepoolSecurityGroupsSetRequest{
+		SecurityGroupIds: []string{},
+	})
+
+	resp, httpResp, err := req.Execute()
+	httpStatus := 0
+	if httpResp != nil {
+		httpStatus = httpResp.StatusCode
+	}
+	return resp, httpStatus, err
+}
+
 //------------ Deletion Protection -------------------//
 
 func (client *Client) GetClusterDeletionProtection(ctx context.Context, clusterId string) (bool, int, error) {
@@ -536,7 +589,7 @@ func (client *Client) GetClusterDeletionProtection(ctx context.Context, clusterI
 	return data.Cluster.DeletionProtectionEnabled, httpStatus, nil
 }
 
-//------------ V1.6 Cluster Update Methods -------------------//
+//------------ V1.7 Cluster Update Methods -------------------//
 
 func (client *Client) UpdateClusterSubnets(ctx context.Context, clusterId string, request ClusterResource) (*scpske.ClusterSetResponse, error) {
 	additionalSubnetIdList := []string{}
@@ -590,6 +643,42 @@ func (client *Client) UpdateClusterDeletionProtection(ctx context.Context, clust
 	req = req.ClusterDeletionProtectionSetRequest(scpske.ClusterDeletionProtectionSetRequest{
 		DeletionProtectionEnabled: request.DeletionProtectionEnabled.ValueBool(),
 	})
+
+	resp, httpResponse, err := req.Execute()
+	if httpResponse == nil {
+		return nil, 0, err
+	}
+	return resp, httpResponse.StatusCode, err
+}
+
+//------------ Nodepool Deletion Protection (v1.7) -------------------//
+
+func (client *Client) UpdateNodepoolDeletionProtection(ctx context.Context, nodepoolId string, request NodepoolDeletionProtectionResource) (*scpske.AsyncResponse, int, error) {
+	req := client.sdkClient.SkeV1NodepoolsApiAPI.SetNodepoolDeletionProtection(ctx, nodepoolId)
+	req = req.NodepoolDeletionProtectionSetRequest(scpske.NodepoolDeletionProtectionSetRequest{
+		DeletionProtectionEnabled: request.DeletionProtectionEnabled.ValueBool(),
+	})
+
+	resp, httpResponse, err := req.Execute()
+	if httpResponse == nil {
+		return nil, 0, err
+	}
+	return resp, httpResponse.StatusCode, err
+}
+
+func (client *Client) GetNodepoolDeletionProtection(ctx context.Context, nodepoolId string) (bool, int, error) {
+	data, httpStatus, err := client.GetNodepool(ctx, nodepoolId)
+	if err != nil {
+		return false, httpStatus, fmt.Errorf("failed to get nodepool %s: %w", nodepoolId, err)
+	}
+
+	return data.Nodepool.DeletionProtectionEnabled, httpStatus, nil
+}
+
+//------------ Pods (v1.7) -------------------//
+
+func (client *Client) ListPods(ctx context.Context, clusterId string, namespaceName string) (*scpske.PodListResponse, int, error) {
+	req := client.sdkClient.SkeV1PodsApiAPI.ListNamespacedPods(ctx, clusterId, namespaceName)
 
 	resp, httpResponse, err := req.Execute()
 	if httpResponse == nil {

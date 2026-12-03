@@ -6,4 +6,5 @@ data "samsungcloudplatformv2_parallel_filestorage_volumes" "volumes" {
   offset = var.offset
   sort = var.sort
   name = var.name
+  type_name = var.type_name
 }

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"net/http"
 
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	organization "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/organization/1.3"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	organization "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/organization/1.3"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 

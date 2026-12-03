@@ -15,19 +15,25 @@ List of vpn gateway
 provider "samsungcloudplatformv2" {
 }
 
-data "samsungcloudplatformv2_vpn_vpn_gateways" "ids" {
-  size = var.size
-  page = var.page
-  sort = var.sort
-  name = var.name
+data "samsungcloudplatformv2_vpn_vpn_gateways" "my_vpn_gateways" {
+  size       = var.size
+  page       = var.page
+  sort       = var.sort
+  name       = var.name
   ip_address = var.ip_address
-  vpc_id = var.vpc_id
-  vpc_name = var.vpc_name
+  vpc_id     = var.vpc_id
+  vpc_name   = var.vpc_name
 }
 
 
-output "ids" {
-  value = data.samsungcloudplatformv2_vpn_vpn_gateways.ids.ids
+output "vpn_gateways" {
+  value = {
+    count : data.samsungcloudplatformv2_vpn_vpn_gateways.my_vpn_gateways.total_count
+    page : data.samsungcloudplatformv2_vpn_vpn_gateways.my_vpn_gateways.page
+    size : data.samsungcloudplatformv2_vpn_vpn_gateways.my_vpn_gateways.size
+    sort : data.samsungcloudplatformv2_vpn_vpn_gateways.my_vpn_gateways.sort
+    vpn_gateways : data.samsungcloudplatformv2_vpn_vpn_gateways.my_vpn_gateways.vpn_gateways
+  }
 }
 
 
@@ -94,5 +100,41 @@ variable "vpc_name" {
 
 ### Read-Only
 
-- `ids` (List of String) Vpn gateway Id List.
-  - example: ['YOUR RESOURCE'S IDS']
+- `total_count` (Number) The total number of Vpn Gateway resources.
+  - example : 2
+- `vpn_gateways` (Attributes List) A list of vpn gateways. (see [below for nested schema](#nestedatt--vpn_gateways))
+
+<a id="nestedatt--vpn_gateways"></a>
+### Nested Schema for `vpn_gateways`
+
+Read-Only:
+
+- `account_id` (String) The account ID associated with the resource.
+  - example: YOUR RESOURCE'S ACCOUNT_ID
+- `created_at` (String) The timestamp when the resource was created in ISO 8601 format.
+  - example: 2025-01-15T10:30:00Z
+- `created_by` (String) The user ID that created the resource.
+  - example: YOUR RESOURCE'S CREATED_BY
+- `description` (String) A brief explanation or note about this resource.
+  - example: VPN test
+- `id` (String) The unique identifier of the resource.
+  - example: YOUR RESOURCE'S ID
+- `ip_address` (String) The IP address assigned to the resource.
+  - example: 10.0.0.0/24
+- `ip_id` (String) The identifier of the IP address assigned to the resource.
+  - example: YOUR RESOURCE'S IP_ID
+- `ip_type` (String) The type of the IP address assigned to the resource.
+  - example: PUBLIC
+  - valid: PUBLIC
+- `modified_at` (String) The timestamp when the resource was last modified in ISO 8601 format.
+  - example: 2025-06-01T14:22:00Z
+- `modified_by` (String) The user ID that modified the resource.
+  - example: YOUR RESOURCE'S MODIFIED_BY
+- `name` (String) The name of the resource.
+  - example: vpnGWProd
+- `state` (String) The current state of the resource.
+  - example: ACTIVE
+- `vpc_id` (String) The identifier of the VPC that the resource belongs to.
+  - example: YOUR RESOURCE'S VPC_ID
+- `vpc_name` (String) The name of the VPC that the resource belongs to.
+  - example: vpcProd01

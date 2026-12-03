@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	vpc "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/vpc/1.2"
+	vpc "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/vpc/1.2"
 )
 
 func (client *Client) GetTGWRuleList(ctx context.Context, request TransitGatewayRuleDataSource) (*vpc.TransitGatewayRuleListResponseV1Dot2, *http.Response, error) {

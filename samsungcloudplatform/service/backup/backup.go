@@ -4,15 +4,16 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/backup"
-	common "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	backuputil "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/backup"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpbackup "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/backup/1.4"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/backup"
+	common "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	backuputil "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/backup"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpbackup "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/backup/1.5"
 	"github.com/hashicorp/terraform-plugin-framework-validators/boolvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -87,10 +88,11 @@ func (r *backupBackupResource) Schema(_ context.Context, _ resource.SchemaReques
 			common.ToSnakeCase("ServerCategory"): schema.StringAttribute{
 				Description: "Category of the server to be backup \n" +
 					"  - example: 'VIRTUAL_SERVER' \n" +
-					"  - pattern: `^(VIRTUAL_SERVER|GPU_SERVER)$`",
+					"  - pattern: `^(VIRTUAL_SERVER|ACCELERATED_SERVER|GPU_SERVER)$` \n" +
+					"  - GPU_SERVER is a legacy alias of ACCELERATED_SERVER.",
 				Required: true,
 				Validators: []validator.String{
-					stringvalidator.OneOf("VIRTUAL_SERVER", "GPU_SERVER"),
+					stringvalidator.OneOf("VIRTUAL_SERVER", serverCategoryAccelerated, serverCategoryGpuLegacy),
 				},
 			},
 			common.ToSnakeCase("EncryptEnabled"): schema.BoolAttribute{
@@ -225,7 +227,7 @@ func (r *backupBackupResource) Create(ctx context.Context, req resource.CreateRe
 	}
 }
 
-func (r *backupBackupResource) MapGetResponseToState(ctx context.Context, getData *scpbackup.BackupDetailResponse1Dot3, plan backup.BackupResource, tagsMap types.Map) (backup.BackupResource, error) {
+func (r *backupBackupResource) MapGetResponseToState(ctx context.Context, getData *scpbackup.BackupDetailResponse1Dot5, plan backup.BackupResource, tagsMap types.Map) (backup.BackupResource, error) {
 	getSchedules, err := r.client.GetScheduleList(ctx, getData.Id)
 	if err != nil {
 		return backup.BackupResource{}, err
@@ -248,12 +250,39 @@ func (r *backupBackupResource) MapGetResponseToState(ctx context.Context, getDat
 		PolicyCategory:  types.StringValue(getData.PolicyCategory),
 		PolicyType:      types.StringValue(getData.PolicyType),
 		ServerUuid:      types.StringValue(getData.ServerUuid),
-		ServerCategory:  types.StringValue(getData.ServerCategory),
+		ServerCategory:  resolveServerCategory(plan.ServerCategory, getData.ServerCategory),
 		EncryptEnabled:  types.BoolPointerValue(getData.EncryptEnabled.Get()),
 		RetentionPeriod: types.StringValue(getData.RetentionPeriod),
 		Schedules:       backupSchedules,
 		Tags:            tagsMap,
 	}, nil
+}
+
+const (
+	serverCategoryAccelerated = "ACCELERATED_SERVER"
+	// serverCategoryGpuLegacy is a legacy alias of ACCELERATED_SERVER (since backup API v1.5).
+	serverCategoryGpuLegacy = "GPU_SERVER"
+)
+
+// isSameServerCategory reports whether two server categories mean the same thing,
+// treating GPU_SERVER and ACCELERATED_SERVER as equivalent.
+func isSameServerCategory(a, b string) bool {
+	normalize := func(v string) string {
+		if v == serverCategoryGpuLegacy {
+			return serverCategoryAccelerated
+		}
+		return v
+	}
+	return normalize(a) == normalize(b)
+}
+
+// resolveServerCategory keeps the prior (config/state) value when the API returns an equivalent alias,
+// so that backups created with GPU_SERVER don't show a perpetual diff.
+func resolveServerCategory(prior types.String, actual string) types.String {
+	if !prior.IsNull() && !prior.IsUnknown() && isSameServerCategory(prior.ValueString(), actual) {
+		return prior
+	}
+	return types.StringValue(actual)
 }
 
 func (r *backupBackupResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
@@ -345,6 +374,11 @@ func (r *backupBackupResource) Update(ctx context.Context, req resource.UpdateRe
 	changeFields, err := backuputil.GetChangedFields(plan, state, settableFileds)
 	if err != nil {
 		return
+	}
+
+	// GPU_SERVER <-> ACCELERATED_SERVER is a rename only, not an actual change of the immutable field.
+	if isSameServerCategory(plan.ServerCategory.ValueString(), state.ServerCategory.ValueString()) {
+		changeFields = slices.DeleteFunc(changeFields, func(f string) bool { return f == "ServerCategory" })
 	}
 
 	immuntableFields := []string{"Name", "PolicyCategory", "PolicyType", "ServerUuid", "ServerCategory", "EncryptEnabled", "id"}

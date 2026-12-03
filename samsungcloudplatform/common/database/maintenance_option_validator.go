@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -20,7 +20,7 @@ type maintenanceOptionValidator struct{}
 // all present, and the flag merely gates that request. When the flag and the schedule
 // disagree the cluster is created without a maintenance option while the configuration
 // says otherwise, so state can never match the configuration and every subsequent plan
-// shows a diff that apply cannot resolve (maintenance_option is immutable).
+// shows a diff that apply cannot resolve.
 func MaintenanceOptionValidator() validator.Object {
 	return maintenanceOptionValidator{}
 }

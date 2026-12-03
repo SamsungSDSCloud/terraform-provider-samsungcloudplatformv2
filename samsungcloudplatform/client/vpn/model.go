@@ -13,14 +13,17 @@ type VpnGatewayDataSource struct { // Vpn Gateway List request 모델을 참고�
 }
 
 type VpnGatewayDataSourceIds struct { // Vpn Gateway List request 모델을 참고하여 구조체를 구성한다.
-	Size      types.Int32    `tfsdk:"size"`
-	Page      types.Int32    `tfsdk:"page"`
-	Sort      types.String   `tfsdk:"sort"`
-	Name      types.String   `tfsdk:"name"`
-	IpAddress types.String   `tfsdk:"ip_address"`
-	VpcId     types.String   `tfsdk:"vpc_id"`
-	VpcName   types.String   `tfsdk:"vpc_name"`
-	Ids       []types.String `tfsdk:"ids"`
+	Size      types.Int32  `tfsdk:"size"`
+	Page      types.Int32  `tfsdk:"page"`
+	Sort      types.String `tfsdk:"sort"`
+	Name      types.String `tfsdk:"name"`
+	IpAddress types.String `tfsdk:"ip_address"`
+	VpcId     types.String `tfsdk:"vpc_id"`
+	VpcName   types.String `tfsdk:"vpc_name"`
+
+	//Output
+	TotalCount  types.Int32  `tfsdk:"total_count"`
+	VpnGateways []VpnGateway `tfsdk:"vpn_gateways"`
 }
 
 type VpnGatewayResource struct { // Id + VpnGatewayCreateRequest
@@ -119,13 +122,46 @@ type VpnPhase2Detail struct { // VpnPhase2Detail
 
 // ----------------v1.1 VPC Tunnel
 type VpnTunnelData1d1Source struct { // Vpn Tunnel List request 모델을 참고하여 구조체를 구성한다.
-	Size           types.Int32    `tfsdk:"size"` // schema mapping
-	Page           types.Int32    `tfsdk:"page"`
-	Sort           types.String   `tfsdk:"sort"`
-	Name           types.String   `tfsdk:"name"`
-	VpnGatewayId   types.String   `tfsdk:"vpn_gateway_id"`
-	VpnGatewayName types.String   `tfsdk:"vpn_gateway_name"`
-	Ids            []types.String `tfsdk:"ids"`
+	Size           types.Int32         `tfsdk:"size"` // schema mapping
+	Page           types.Int32         `tfsdk:"page"`
+	Sort           types.String        `tfsdk:"sort"`
+	Name           types.String        `tfsdk:"name"`
+	VpnGatewayId   types.String        `tfsdk:"vpn_gateway_id"`
+	VpnGatewayName types.String        `tfsdk:"vpn_gateway_name"`
+	Ids            []types.String      `tfsdk:"ids"`
+	VpnTunnels     []VpnTunnelListItem `tfsdk:"vpn_tunnels"`
+}
+
+type VpnTunnelListItem struct { // VpnTunnelV1Dot1 (GET /v1/vpn-tunnels response item)
+	AccountId           types.String      `tfsdk:"account_id"`
+	CreatedAt           types.String      `tfsdk:"created_at"`
+	CreatedBy           types.String      `tfsdk:"created_by"`
+	Description         types.String      `tfsdk:"description"`
+	Id                  types.String      `tfsdk:"id"`
+	ModifiedAt          types.String      `tfsdk:"modified_at"`
+	ModifiedBy          types.String      `tfsdk:"modified_by"`
+	Name                types.String      `tfsdk:"name"`
+	Phase1              VpnPhase1ListItem `tfsdk:"phase1"`
+	Phase2              VpnPhase2ListItem `tfsdk:"phase2"`
+	State               types.String      `tfsdk:"state"`
+	VpcId               types.String      `tfsdk:"vpc_id"`
+	VpcName             types.String      `tfsdk:"vpc_name"`
+	VpnGatewayId        types.String      `tfsdk:"vpn_gateway_id"`
+	VpnGatewayIpAddress types.String      `tfsdk:"vpn_gateway_ip_address"`
+	VpnGatewayName      types.String      `tfsdk:"vpn_gateway_name"`
+}
+
+type VpnPhase1ListItem struct { // VpnPhase1V1Dot1 (GET /v1/vpn-tunnels response)
+	DpdRetryInterval types.Int32  `tfsdk:"dpd_retry_interval"`
+	IkeVersion       types.Int32  `tfsdk:"ike_version"`
+	LifeTime         types.Int32  `tfsdk:"life_time"`
+	PeerGatewayIp    types.String `tfsdk:"peer_gateway_ip"`
+}
+
+type VpnPhase2ListItem struct { // VpnPhase2V1Dot1 (GET /v1/vpn-tunnels response)
+	LifeTime              types.Int32    `tfsdk:"life_time"`
+	PerfectForwardSecrecy types.String   `tfsdk:"perfect_forward_secrecy"`
+	RemoteSubnets         []types.String `tfsdk:"remote_subnets"`
 }
 
 type VpnTunnel struct { // VpnTunnel v1.1
@@ -216,14 +252,14 @@ func (m VpnTunnel) AttributeTypes() map[string]attr.Type { // VpnTunnel v1.1 의
 
 // VPN tunnel create,update
 type VpnTunnel1d1Resource struct { // Id + VpnGatewayCreateRequest
-	Id           types.String        `tfsdk:"id"`
-	Description  types.String        `tfsdk:"description"`
-	Name         types.String        `tfsdk:"name"`
+	Id           types.String         `tfsdk:"id"`
+	Description  types.String         `tfsdk:"description"`
+	Name         types.String         `tfsdk:"name"`
 	Phase1       *VpnPhase1v1d1Detail `tfsdk:"phase1"`
 	Phase2       *VpnPhase2v1d1Detail `tfsdk:"phase2"`
-	Tags         types.Map           `tfsdk:"tags"`
-	VpnGatewayId types.String        `tfsdk:"vpn_gateway_id"`
-	VpnTunnel    types.Object        `tfsdk:"vpn_tunnel"`
+	Tags         types.Map            `tfsdk:"tags"`
+	VpnGatewayId types.String         `tfsdk:"vpn_gateway_id"`
+	VpnTunnel    types.Object         `tfsdk:"vpn_tunnel"`
 }
 
 type VpnPhase1v1d1Detail struct { // VpnPhase1Detail

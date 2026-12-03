@@ -5,21 +5,23 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
-	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/mariadb"
-	common "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	databaseUtils "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpMariadb "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/mariadb/1.3"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/mariadb"
+	common "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	databaseUtils "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
+	dbCluster "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database/cluster"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpMariadb "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/mariadb/1.4"
+	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int32planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -27,9 +29,10 @@ import (
 )
 
 var (
-	_ resource.Resource                = &mariadbClusterResource{}
-	_ resource.ResourceWithConfigure   = &mariadbClusterResource{}
-	_ resource.ResourceWithImportState = &mariadbClusterResource{}
+	_ resource.Resource                   = &mariadbClusterResource{}
+	_ resource.ResourceWithConfigure      = &mariadbClusterResource{}
+	_ resource.ResourceWithImportState    = &mariadbClusterResource{}
+	_ resource.ResourceWithValidateConfig = &mariadbClusterResource{}
 )
 
 func NewMariadbClusterResource() resource.Resource {
@@ -80,6 +83,9 @@ func (r *mariadbClusterResource) Schema(_ context.Context, _ resource.SchemaRequ
 				MarkdownDescription: databaseUtils.DescHAAvailability +
 					databaseUtils.DescExampleFalse,
 				Required: true,
+				PlanModifiers: []planmodifier.Bool{
+					databaseUtils.ImmutableBool(),
+				},
 			},
 			common.ToSnakeCase("NatEnabled"): schema.BoolAttribute{
 				Description: databaseUtils.DescNATAvailability +
@@ -87,6 +93,9 @@ func (r *mariadbClusterResource) Schema(_ context.Context, _ resource.SchemaRequ
 				MarkdownDescription: databaseUtils.DescNATAvailability +
 					databaseUtils.DescExampleFalse,
 				Required: true,
+				PlanModifiers: []planmodifier.Bool{
+					databaseUtils.ImmutableBool(),
+				},
 			},
 			common.ToSnakeCase("InitConfigOption"): schema.SingleNestedAttribute{
 				Description: "Init config option",
@@ -247,7 +256,31 @@ func (r *mariadbClusterResource) Schema(_ context.Context, _ resource.SchemaRequ
 											databaseUtils.DescExampleSSD,
 										Required: true,
 										Validators: []validator.String{
-											stringvalidator.OneOf("SSD", "SSD_KMS", "HDD", "HDD_KMS"),
+											stringvalidator.OneOf(databaseUtils.VolumeTypes...),
+										},
+									},
+									common.ToSnakeCase("MaxIops"): schema.Int32Attribute{
+										Description:         "Maximum IOPS. Required when volume_type is SSD_Provisioned (range 5000~20000), must not be set for other volume types.\n  - example: 10000",
+										MarkdownDescription: "Maximum IOPS. Required when volume_type is SSD_Provisioned (range 5000~20000), must not be set for other volume types.\n  - example: 10000",
+										Optional:            true,
+										Computed:            true,
+										Validators: []validator.Int32{
+											int32validator.Between(databaseUtils.MaxIopsMin, databaseUtils.MaxIopsMax),
+										},
+										PlanModifiers: []planmodifier.Int32{
+											int32planmodifier.UseStateForUnknown(),
+										},
+									},
+									common.ToSnakeCase("MaxThroughput"): schema.Int32Attribute{
+										Description:         "Maximum throughput in MB/s. Required when volume_type is SSD_Provisioned (range 250~1000), must not be set for other volume types.\n  - example: 500",
+										MarkdownDescription: "Maximum throughput in MB/s. Required when volume_type is SSD_Provisioned (range 250~1000), must not be set for other volume types.\n  - example: 500",
+										Optional:            true,
+										Computed:            true,
+										Validators: []validator.Int32{
+											int32validator.Between(databaseUtils.MaxThroughputMin, databaseUtils.MaxThroughputMax),
+										},
+										PlanModifiers: []planmodifier.Int32{
+											int32planmodifier.UseStateForUnknown(),
 										},
 									},
 								},
@@ -298,6 +331,24 @@ func (r *mariadbClusterResource) Schema(_ context.Context, _ resource.SchemaRequ
 									common.ToSnakeCase("PublicIpId"): schema.StringAttribute{
 										Description:         "Public IP ID (Required when NatEnabled=True & HaEnabled=False)\n  - example: 90a68b14850741598ecacd0eb190873e",
 										MarkdownDescription: "Public IP ID (Required when NatEnabled=True & HaEnabled=False)\n  - example: 90a68b14850741598ecacd0eb190873e",
+										Optional:            true,
+										Computed:            true,
+										PlanModifiers: []planmodifier.String{
+											stringplanmodifier.UseStateForUnknown(),
+										},
+									},
+									common.ToSnakeCase("ZoneName"): schema.StringAttribute{
+										Description:         "Zone name to place the instance in.\n  - example: kr-west1-a",
+										MarkdownDescription: "Zone name to place the instance in.\n  - example: kr-west1-a",
+										Optional:            true,
+										Computed:            true,
+										PlanModifiers: []planmodifier.String{
+											stringplanmodifier.UseStateForUnknown(),
+										},
+									},
+									common.ToSnakeCase("LocalIpAddress"): schema.StringAttribute{
+										Description:         "Local IP address in the Local Subnet. Auto-assigned when not set; when set it must be available and non-duplicated in the Local Subnet. All instances must either auto-assign or be manually assigned, mixing is not allowed. Supported from API v1.4.\n  - example: 10.0.0.10",
+										MarkdownDescription: "Local IP address in the Local Subnet. Auto-assigned when not set; when set it must be available and non-duplicated in the Local Subnet. All instances must either auto-assign or be manually assigned, mixing is not allowed. Supported from API v1.4.\n  - example: 10.0.0.10",
 										Optional:            true,
 										Computed:            true,
 										PlanModifiers: []planmodifier.String{
@@ -380,7 +431,6 @@ func (r *mariadbClusterResource) Schema(_ context.Context, _ resource.SchemaRequ
 						Computed: true,
 						PlanModifiers: []planmodifier.Bool{
 							boolplanmodifier.UseNonNullStateForUnknown(),
-							databaseUtils.ImmutableBool(),
 						},
 					},
 				},
@@ -398,6 +448,9 @@ func (r *mariadbClusterResource) Schema(_ context.Context, _ resource.SchemaRequ
 					databaseUtils.DescMaxLength20 +
 					databaseUtils.DescPatternAlpha,
 				Required: true,
+				PlanModifiers: []planmodifier.String{
+					databaseUtils.ImmutableString(),
+				},
 			},
 			common.ToSnakeCase("ServiceState"): schema.StringAttribute{
 				Description: databaseUtils.DescServiceState +
@@ -406,13 +459,26 @@ func (r *mariadbClusterResource) Schema(_ context.Context, _ resource.SchemaRequ
 					databaseUtils.DescExampleRunningStopped,
 				Required: true,
 				Validators: []validator.String{
-					stringvalidator.OneOf("RUNNING", "STOPPED"),
+					stringvalidator.OneOf(databaseUtils.ServiceStates...),
 				},
 			},
 			common.ToSnakeCase("SubnetId"): schema.StringAttribute{
 				Description:         "Subnet ID\n  - example: 0c6d633730a9470c9cb3c66be1bc9249",
 				MarkdownDescription: "Subnet ID\n  - example: 0c6d633730a9470c9cb3c66be1bc9249",
 				Required:            true,
+				PlanModifiers: []planmodifier.String{
+					databaseUtils.ImmutableString(),
+				},
+			},
+			common.ToSnakeCase("LocalSubnetId"): schema.StringAttribute{
+				Description:         "Local Subnet ID for the heartbeat network. Required when ha_enabled = true. Must be a LOCAL type Public Zone Subnet in the same VPC as subnet_id. Supported from API v1.4.\n  - example: 0c6d633730a9470c9cb3c66be1bc9250",
+				MarkdownDescription: "Local Subnet ID for the heartbeat network. Required when ha_enabled = true. Must be a LOCAL type Public Zone Subnet in the same VPC as subnet_id. Supported from API v1.4.\n  - example: 0c6d633730a9470c9cb3c66be1bc9250",
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+					databaseUtils.ImmutableString(),
+				},
 			},
 			common.ToSnakeCase("Timezone"): schema.StringAttribute{
 				Description: databaseUtils.DescTimezone +
@@ -420,6 +486,9 @@ func (r *mariadbClusterResource) Schema(_ context.Context, _ resource.SchemaRequ
 				MarkdownDescription: databaseUtils.DescTimezone +
 					databaseUtils.DescExampleAsiaSeoul,
 				Required: true,
+				PlanModifiers: []planmodifier.String{
+					databaseUtils.ImmutableString(),
+				},
 			},
 			common.ToSnakeCase("OriginClusterId"): schema.StringAttribute{
 				Description:         "Origin cluster ID to create this cluster from (restore/replica)\n  - example: 35e21d596d4f41e9b7b66d8f2129213a",
@@ -465,6 +534,15 @@ func (r *mariadbClusterResource) Schema(_ context.Context, _ resource.SchemaRequ
 	}
 }
 
+// ValidateConfig enforces that local_subnet_id is provided when ha_enabled = true
+// the block storage QoS (max_iops / max_throughput) rules, and that local_ip_address
+// is either set for every instance of a group or none of them.
+func (r *mariadbClusterResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	databaseUtils.ValidateLocalSubnetIdForHA(ctx, req.Config, &resp.Diagnostics)
+	databaseUtils.ValidateBlockStorageQos(ctx, req.Config, &resp.Diagnostics)
+	databaseUtils.ValidateLocalIpAddressConsistency(ctx, req.Config, &resp.Diagnostics)
+}
+
 func (r *mariadbClusterResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	if req.ProviderData == nil {
 		return
@@ -502,6 +580,12 @@ func (r *mariadbClusterResource) Create(ctx context.Context, req resource.Create
 		return
 	}
 
+	// Check local_subnet_id before spending minutes on a create that would fail.
+	if err := dbCluster.PreflightValidateLocalSubnet(ctx, r.clients, plan.HaEnabled, plan.SubnetId, plan.LocalSubnetId); err != nil {
+		resp.Diagnostics.AddError("Invalid local_subnet_id", err.Error())
+		return
+	}
+
 	// Create new cluster
 	data, err := r.client.CreateCluster(ctx, plan)
 	if err != nil {
@@ -527,7 +611,7 @@ func (r *mariadbClusterResource) Create(ctx context.Context, req resource.Create
 	}
 
 	//wait for 구현
-	err = waitForClusterStatus(ctx, r.client, clusterId, []string{"CREATING"}, []string{"RUNNING"}, true)
+	err = dbCluster.WaitForStatus(ctx, r.clusterStatus, clusterId, []string{"CREATING"}, []string{"RUNNING"}, true)
 	if err != nil {
 		r.nullOutWriteOnlyFields(&plan)
 		resp.State.Set(ctx, plan)
@@ -539,43 +623,11 @@ func (r *mariadbClusterResource) Create(ctx context.Context, req resource.Create
 		return
 	}
 
-	readReq := resource.ReadRequest{State: resp.State}
-	readResp := &resource.ReadResponse{State: resp.State}
-	r.Read(ctx, readReq, readResp)
-	resp.State = readResp.State
+	dbCluster.ApplyCreateTags(ctx, r.clients, "mariadb", "mariadb", clusterId, plan.Tags, &resp.State, &resp.Diagnostics)
+	resp.State = databaseUtils.RefreshState(ctx, resp.State, r.Read, &resp.Diagnostics)
 }
 
-func (r *mariadbClusterResource) AsyncPollingTags(ctx context.Context, clusterId string, serviceName string,
-	resourceType string, maxAttempts int, internal time.Duration) (types.Map, error) {
-	ticker := time.NewTicker(internal)
-	defer ticker.Stop()
-
-	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		tagsMap, err := tag.GetTags(r.clients, serviceName, resourceType, clusterId, false)
-
-		if err != nil {
-			return types.Map{}, fmt.Errorf("attempt %d/%d failed: %w",
-				attempt, maxAttempts, err)
-		}
-
-		if len(tagsMap.Elements()) > 0 {
-			return tagsMap, nil
-		}
-
-		if attempt < maxAttempts {
-			select {
-			case <-ticker.C:
-				continue
-			case <-ctx.Done():
-				return types.Map{}, fmt.Errorf("polling canceled: %w", ctx.Err())
-			}
-		}
-	}
-
-	return types.Map{}, fmt.Errorf("max attempts reached (%d)", maxAttempts)
-}
-
-func (r *mariadbClusterResource) MapGetResponseToState(ctx context.Context, resp *scpMariadb.MariadbClusterDetailResponseV1Dot1, plan mariadb.ClusterResource, tagsMap types.Map) (mariadb.ClusterResource, error) {
+func (r *mariadbClusterResource) MapGetResponseToState(ctx context.Context, resp *scpMariadb.MariadbClusterDetailResponseV1Dot4, plan mariadb.ClusterResource, tagsMap types.Map) (mariadb.ClusterResource, error) {
 
 	var allowableIpAddresses types.Set
 	if len(resp.AllowableIpAddresses) == 0 {
@@ -650,6 +702,7 @@ func (r *mariadbClusterResource) MapGetResponseToState(ctx context.Context, resp
 		OriginClusterId:           types.StringValue(resp.GetOriginClusterId()),
 		ServiceState:              types.StringValue(string(resp.ServiceState)),
 		SubnetId:                  types.StringValue(resp.SubnetId),
+		LocalSubnetId:             databaseUtils.LocalSubnetIdState(resp.LocalSubnetId, plan.LocalSubnetId),
 		Tags:                      tagsMap,
 		Timezone:                  types.StringValue(resp.Timezone),
 		VipPublicIpId:             types.StringValue(resp.GetVipPublicIpId()),
@@ -681,7 +734,7 @@ func (r *mariadbClusterResource) Read(ctx context.Context, req resource.ReadRequ
 	}
 
 	// read Tag
-	tagsMap, err := tag.GetTags(r.clients, "mariadb", "mariadb", state.Id.ValueString(), false)
+	tagsMap, err := dbCluster.ReadTags(ctx, r.clients, "mariadb", "mariadb", state.Id.ValueString(), state.Tags)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error Reading Tag",
@@ -689,7 +742,6 @@ func (r *mariadbClusterResource) Read(ctx context.Context, req resource.ReadRequ
 		)
 		return
 	}
-	tagsMap = common.NullTagCheck(tagsMap, state.Tags)
 
 	newState, err := r.MapGetResponseToState(ctx, data, state, tagsMap)
 	if err != nil {
@@ -708,51 +760,15 @@ func (r *mariadbClusterResource) Read(ctx context.Context, req resource.ReadRequ
 }
 
 func (r *mariadbClusterResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	handlers := []*mariadb.UpdateHandler{
-		{
-			Fields:  []string{"ServiceState"},
-			Handler: r.handlerUpdateClusterState,
-		},
-		{
-			Fields:  []string{"InitConfigOption"},
-			Handler: r.handlerUpdateClusterInitConfig,
-		},
-		{
-			Fields:  []string{"AllowableIpAddresses"},
-			Handler: r.handlerUpdateClusterAllowableIpAddresses,
-		},
-		{
-			Fields:  []string{"InstanceGroups"},
-			Handler: r.handlerUpdateInstanceGroups,
-		},
-		{
-			Fields:  []string{"Tags"},
-			Handler: r.handlerUpdateTag,
-		},
-	}
-
 	var plan mariadb.ClusterResource
 	var state mariadb.ClusterResource
-	diags := req.Plan.Get(ctx, &plan)
-	diags.Append(req.State.Get(ctx, &state)...)
-	resp.Diagnostics.Append(diags...)
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	var settableFields []string
-	for attrName, attribute := range req.Plan.Schema.GetAttributes() {
-		if attribute.IsRequired() || attribute.IsOptional() {
-			settableFields = append(settableFields, databaseUtils.SnakeToPascal(attrName))
-		}
-	}
-
-	changeFields, err := databaseUtils.GetChangedFields(plan, state, settableFields)
-	if err != nil {
-		return
-	}
-
-	immutableFields := []string{"id", "MaintenanceOption", "DbaasEngineVersionId", "HaEnabled", "NatEnabled", "InstanceNamePrefix", "Name", "OriginClusterId", "SubnetId", "Timezone", "VipPublicIpId", "VirtualIpAddress", "ServiceWatchLogCollection"}
+	immutableFields := []string{"id", "DbaasEngineVersionId", "HaEnabled", "NatEnabled", "InstanceNamePrefix", "Name", "OriginClusterId", "SubnetId", "LocalSubnetId", "Timezone", "VipPublicIpId", "VirtualIpAddress", "ServiceWatchLogCollection"}
 
 	// InitConfigOption is immutable except for BackupOption: guard it only when a
 	// field other than BackupOption changed.
@@ -762,95 +778,27 @@ func (r *mariadbClusterResource) Update(ctx context.Context, req resource.Update
 		immutableFields = append(immutableFields, "InitConfigOption")
 	}
 
-	// Reject changes to immutable fields, reporting only the fields actually changed.
-	if violated := databaseUtils.OverlapFields(immutableFields, changeFields); len(violated) > 0 {
-		resp.Diagnostics.AddError(
-			"Error Updating Cluster",
-			"Immutable fields cannot be modified: "+strings.Join(violated, ", "),
-		)
-		return
+	handlers := []databaseUtils.UpdateHandler{
+		{Fields: []string{"ServiceState"}, Handler: r.handlerUpdateClusterState},
+		{Fields: []string{"MaintenanceOption"}, Handler: r.handlerUpdateMaintenance},
+		{Fields: []string{"InitConfigOption"}, Handler: r.handlerUpdateClusterInitConfig},
+		{Fields: []string{"AllowableIpAddresses"}, Handler: r.handlerUpdateClusterAllowableIpAddresses},
+		{Fields: []string{"InstanceGroups"}, Handler: r.handlerUpdateInstanceGroups},
+		{Fields: []string{"Tags"}, Handler: r.handlerUpdateTag},
 	}
 
-	// Dispatch each handler whose fields changed.
-	for _, h := range handlers {
-		if !databaseUtils.IsOverlapFields(h.Fields, changeFields) {
-			continue
-		}
-		if err := h.Handler(ctx, req, resp); err != nil {
-			resp.Diagnostics.AddError(
-				"Error Updating Cluster",
-				"Could not update cluster, unexpected error: "+err.Error(),
-			)
-			return
-		}
-	}
-
-	diags = resp.State.Set(ctx, &plan)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	readReq := resource.ReadRequest{
-		State: resp.State,
-	}
-	readResp := &resource.ReadResponse{
-		State: resp.State,
-	}
-	r.Read(ctx, readReq, readResp)
-	resp.State = readResp.State
+	databaseUtils.RunUpdate(ctx, req, resp, plan, state, immutableFields, handlers, r.Read)
 }
 
 func (r *mariadbClusterResource) handlerUpdateClusterState(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) error {
-	var plan mariadb.ClusterResource
-	var state mariadb.ClusterResource
-	diags := req.Plan.Get(ctx, &plan)
-	diags.Append(req.State.Get(ctx, &state)...)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return fmt.Errorf("failed to read plan or state")
-	}
+	return dbCluster.UpdateServiceState(ctx, req, resp, r.client, r.clusterStatus)
+}
 
-	currentState := state.ServiceState.ValueString()
-	desiredState := plan.ServiceState.ValueString()
-
-	if currentState == desiredState {
-		return nil
-	}
-
-	// 현재 상태가 전이 중(STOPPING/STARTING)이면 별도 명령 없이 종료 상태가 될 때까지 대기한다.
-	currentState, settleErr := databaseUtils.WaitForSettledState(ctx, currentState, plan.Id.ValueString(),
-		func(ctx context.Context, clusterId string, pendingStates, targetStates []string) error {
-			return waitForClusterStatus(ctx, r.client, clusterId, pendingStates, targetStates, true)
-		})
-	if settleErr != nil {
-		return settleErr
-	}
-
-	// 전이 대기 후 이미 목표 상태에 도달했으면 종료한다.
-	if currentState == desiredState {
-		return nil
-	}
-
-	// state에 따라 start, stop 구분
-	transition, ok := databaseUtils.GetStateTransitions(r.client)[currentState][desiredState]
-	if !ok || transition == nil {
-		return fmt.Errorf("unsupported service_state transition: %q -> %q (allowed transitions: STOPPED->RUNNING, RUNNING->STOPPED)", currentState, desiredState)
-	}
-
-	err := transition(ctx, plan.Id.ValueString())
-	if err != nil {
-		return err
-	}
-
-	pendingStates := databaseUtils.GetPendingStates(currentState)
-	// wait for 구현
-	err = waitForClusterStatus(ctx, r.client, plan.Id.ValueString(), pendingStates, []string{desiredState}, true)
-	if err != nil {
-		return err
-	}
-
-	return nil
+func (r *mariadbClusterResource) handlerUpdateMaintenance(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) error {
+	return dbCluster.UpdateMaintenance(ctx, req, resp, dbCluster.MaintenanceOps{
+		Set:   r.client.SetMaintenance,
+		Unset: r.client.UnsetMaintenance,
+	}, r.clusterStatus)
 }
 
 func (r *mariadbClusterResource) handlerUpdateClusterInitConfig(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) error {
@@ -874,44 +822,20 @@ func (r *mariadbClusterResource) handlerUpdateClusterInitConfig(ctx context.Cont
 		backupPlan = plan.InitConfigOption.BackupOption
 	}
 
-	// 1. backup 최초 설정
-	if isEmpty(backupState) && !isEmpty(backupPlan) {
-		archiveFrequencyMinute := backupPlan.ArchiveFrequencyMinute.ValueString()
-		startingTimeHour := backupPlan.StartingTimeHour.ValueString()
-		retentionPeriodDay := backupPlan.RetentionPeriodDay.ValueString()
-
-		err := r.client.SetBackup(ctx, clusterId, archiveFrequencyMinute, startingTimeHour, retentionPeriodDay)
-		if err != nil {
+	switch databaseUtils.DecideBackupAction(isEmpty(backupState), isEmpty(backupPlan), reflect.DeepEqual(backupState, backupPlan)) {
+	case databaseUtils.BackupSet:
+		if err := r.client.SetBackup(ctx, clusterId, backupPlan.ArchiveFrequencyMinute.ValueString(), backupPlan.StartingTimeHour.ValueString(), backupPlan.RetentionPeriodDay.ValueString()); err != nil {
 			return err
 		}
-	}
-
-	// 2. backup 설정 변경
-	if !isEmpty(backupState) && !isEmpty(backupPlan) && !reflect.DeepEqual(backupState, backupPlan) {
-		archiveFrequencyMinute := backupPlan.ArchiveFrequencyMinute.ValueString()
-		startingTimeHour := backupPlan.StartingTimeHour.ValueString()
-		retentionPeriodDay := backupPlan.RetentionPeriodDay.ValueString()
-
-		err := r.client.SetBackup(ctx, clusterId, archiveFrequencyMinute, startingTimeHour, retentionPeriodDay)
-		if err != nil {
+	case databaseUtils.BackupUnset:
+		if err := r.client.UnSetBackup(ctx, clusterId); err != nil {
 			return err
 		}
+	default:
+		return nil
 	}
 
-	// 3. backup 설정 삭제
-	if !isEmpty(backupState) && isEmpty(backupPlan) {
-		err := r.client.UnSetBackup(ctx, clusterId)
-		if err != nil {
-			return err
-		}
-	}
-
-	// wait for 구현
-	err := waitForClusterStatus(ctx, r.client, plan.Id.ValueString(), []string{"EDITING"}, []string{"RUNNING"}, true)
-	if err != nil {
-		return err
-	}
-	return nil
+	return dbCluster.WaitForRunning(ctx, r.clusterStatus, clusterId)
 }
 
 func isEmpty(sp mariadb.BackupOption) bool {
@@ -919,238 +843,35 @@ func isEmpty(sp mariadb.BackupOption) bool {
 }
 
 func (r *mariadbClusterResource) handlerUpdateClusterAllowableIpAddresses(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) error {
-	var plan mariadb.ClusterResource
-	var state mariadb.ClusterResource
-	diags := req.Plan.Get(ctx, &plan)
-	diags.Append(req.State.Get(ctx, &state)...)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return fmt.Errorf("failed to read plan or state")
-	}
-
-	clusterId := plan.Id.ValueString()
-
-	addedIPs, removedIps := databaseUtils.CompareIPAddresses(state.AllowableIpAddresses, plan.AllowableIpAddresses)
-
-	err := r.client.SetSecurityGroupRules(ctx, clusterId, addedIPs, removedIps)
-	if err != nil {
-		return err
-	}
-
-	err = waitForClusterStatus(ctx, r.client, plan.Id.ValueString(), []string{"EDITING"}, []string{"RUNNING"}, true)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return dbCluster.UpdateAllowableIpAddresses(ctx, req, resp, r.client.SetSecurityGroupRules, r.clusterStatus)
 }
 
 func (r *mariadbClusterResource) handlerUpdateInstanceGroups(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) error {
-	var plan mariadb.ClusterResource
-	var state mariadb.ClusterResource
-	diags := req.Plan.Get(ctx, &plan)
-	diags.Append(req.State.Get(ctx, &state)...)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return fmt.Errorf("failed to read plan or state")
-	}
-
-	var planIGs []databaseUtils.InstanceGroup
-	plan.InstanceGroups.ElementsAs(ctx, &planIGs, false)
-	var stateIGs []databaseUtils.InstanceGroup
-	state.InstanceGroups.ElementsAs(ctx, &stateIGs, false)
-
-	stateIGByRole := make(map[string]databaseUtils.InstanceGroup, len(stateIGs))
-	for _, sg := range stateIGs {
-		if _, exists := stateIGByRole[sg.RoleType.ValueString()]; !exists {
-			stateIGByRole[sg.RoleType.ValueString()] = sg
-		}
-	}
-
-	for i := 0; i < len(planIGs); i++ {
-		desiredInstanceGroup := planIGs[i]
-		currentInstanceGroup, matched := stateIGByRole[desiredInstanceGroup.RoleType.ValueString()]
-		if !matched {
-			continue
-		}
-
-		instanceGroupFields := []string{"Instances", "RoleType", "ServerTypeName"}
-
-		changedFields, err := databaseUtils.GetChangedFields(desiredInstanceGroup, currentInstanceGroup, instanceGroupFields)
-		if err != nil {
-			return err
-		}
-
-		var currentBS []databaseUtils.BlockStorageGroup
-		currentInstanceGroup.BlockStorageGroups.ElementsAs(ctx, &currentBS, false)
-		var desiredBS []databaseUtils.BlockStorageGroup
-		desiredInstanceGroup.BlockStorageGroups.ElementsAs(ctx, &desiredBS, false)
-
-		if !reflect.DeepEqual(currentBS, desiredBS) {
-			changedFields = append(changedFields, "BlockStorageGroups")
-		}
-
-		immutableFields := []string{"RoleType"}
-
-		if databaseUtils.IsOverlapFields(immutableFields, changedFields) {
-			return fmt.Errorf("immutable fields cannot be modified: %s", strings.Join(immutableFields, ", "))
-		}
-
-		if databaseUtils.IsOverlapFields([]string{"Instances"}, changedFields) {
-			return fmt.Errorf("operation not permitted for INSTANCE type: modifying instances is not supported")
-		}
-
-		if len(changedFields) > 0 {
-			// ServerTypeName Update
-			if databaseUtils.IsOverlapFields(changedFields, []string{"ServerTypeName"}) {
-				err := r.client.SetServerType(ctx, currentInstanceGroup.Id.ValueString(), desiredInstanceGroup.ServerTypeName.ValueString())
-				if err != nil {
-					return err
-				}
-			}
-
-			// BlockStorageGroups Update
-			if databaseUtils.IsOverlapFields(changedFields, []string{"BlockStorageGroups"}) {
-
-				// Reconcile block storages by identity (Id) rather than list position,
-				// so inserting or reordering an entry does not misattribute a change to
-				// the storages that shifted. See PlanBlockStorageUpdate.
-				bsPlan, err := databaseUtils.PlanBlockStorageUpdate(currentBS, desiredBS)
-				if err != nil {
-					return err
-				}
-				if len(bsPlan.Removed) > 0 {
-					return fmt.Errorf("operation not permitted for BLOCK_STORAGE_GROUP type: removing an existing block storage is not supported")
-				}
-				// 리사이즈/추가를 실행하기 전에 role_type을 먼저 검증한다.
-				// 루프 중간에서 실패하면 이미 만들어진 디스크가 state에 남지 않아 drift가 생긴다.
-				for _, add := range bsPlan.Adds {
-					// AddBlockStorages는 ExtraBlockStorageGroupRoleType(OS 제외)만 허용한다.
-					if !databaseUtils.IsExtraBlockStorageRoleType(add.RoleType.ValueString()) {
-						return fmt.Errorf("operation not permitted for BLOCK_STORAGE_GROUP type: role_type %q cannot be added to an existing instance group (allowed: %s)", add.RoleType.ValueString(), strings.Join(databaseUtils.BSRoleTypesExtra, ", "))
-					}
-				}
-
-				// Resize existing Block Storages
-				for _, resize := range bsPlan.Resizes {
-					if err := r.client.SetBlockStorageSize(ctx, resize.Id, resize.SizeGb); err != nil {
-						return err
-					}
-				}
-				if len(bsPlan.Resizes) > 0 {
-					if err := waitForClusterStatus(ctx, r.client, plan.Id.ValueString(), []string{"EDITING"}, []string{"RUNNING"}, true); err != nil {
-						return err
-					}
-				}
-
-				// Add new Block Storages
-				for _, add := range bsPlan.Adds {
-					if err := r.client.AddBlockStorages(ctx, currentInstanceGroup.Id.ValueString(), add.RoleType.ValueString(), add.SizeGb.ValueInt32(), add.VolumeType.ValueString()); err != nil {
-						return err
-					}
-				}
-				if len(bsPlan.Adds) > 0 {
-					if err := waitForClusterStatus(ctx, r.client, plan.Id.ValueString(), []string{"EDITING"}, []string{"RUNNING"}, true); err != nil {
-						return err
-					}
-				}
-
-			}
-
-			// wait for 구현
-			err := waitForClusterStatus(ctx, r.client, plan.Id.ValueString(), []string{"EDITING"}, []string{"RUNNING"}, true)
-			if err != nil {
-				return err
-			}
-
-		}
-	}
-
-	return nil
+	return dbCluster.UpdateInstanceGroups(ctx, req, resp, dbCluster.InstanceGroupOps{
+		Product:            "mariadb",
+		SetServerType:      r.client.SetServerType,
+		ResizeBlockStorage: r.client.SetBlockStorageSize,
+		AddBlockStorage:    r.client.AddBlockStorages,
+	}, r.clusterStatus)
 }
 
 func (r *mariadbClusterResource) handlerUpdateTag(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) error {
-	var plan mariadb.ClusterResource
-	var state mariadb.ClusterResource
-	diags := req.Plan.Get(ctx, &plan)
-	diags.Append(req.State.Get(ctx, &state)...)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return fmt.Errorf("failed to read plan or state")
-	}
-
-	// Update
-	_, err := tag.UpdateTags(r.clients, "mariadb", "mariadb", plan.Id.ValueString(), plan.Tags.Elements(), false)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return dbCluster.UpdateTags(ctx, req, resp, r.clients, "mariadb", "mariadb")
 }
 
 func (r *mariadbClusterResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var state mariadb.ClusterResource
-	diags := req.State.Get(ctx, &state)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	// cluster id 반환
-	clusterId := state.Id.ValueString()
-
-	// Delete existing cluster
-	err := r.client.DeleteCluster(ctx, clusterId)
-	if err != nil {
-		detail := client.GetDetailFromError(err)
-		resp.Diagnostics.AddError(
-			"Error Deleting cluster",
-			"Could not delete cluster, unexpected error: "+err.Error()+"\nReason: "+detail,
-		)
-		return
-	}
-
-	// wait for 구현
-	err = waitForClusterStatus(ctx, r.client, clusterId, []string{"TERMINATING"}, []string{"TERMINATED"}, false)
-	if err != nil {
-		if err.Error() != "404 Not Found" {
-			resp.Diagnostics.AddError(
-				"Error reading server",
-				"Could not read server, unexpected error: "+err.Error(),
-			)
-			return
-		}
-	}
+	dbCluster.Delete(ctx, req, resp, r.client.DeleteCluster, r.clusterStatus)
 }
 
 func (r *mariadbClusterResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
 
-func waitForClusterStatus(ctx context.Context, mdbClient *mariadb.Client, id string, pendingStates []string, targetStates []string, errorOnNotFound bool) error {
-	return client.WaitForStatus(ctx, nil, pendingStates, targetStates, func() (interface{}, string, error) {
-		info, httpStatus, err := mdbClient.GetCluster(ctx, id)
-		if httpStatus == 200 {
-			currentState := string(info.ServiceState)
-			for _, s := range pendingStates {
-				if s == currentState {
-					return info, currentState, nil
-				}
-			}
-			for _, s := range targetStates {
-				if s == currentState {
-					return info, currentState, nil
-				}
-			}
-			return nil, "", fmt.Errorf("cluster with id=%s transitioned to unexpected state: %s", id, currentState)
-		} else if httpStatus == 404 {
-			if errorOnNotFound {
-				return nil, "", fmt.Errorf("cluster with id=%s not found", id)
-			}
-			return info, "TERMINATED", nil
-		} else if err != nil {
-			return nil, "", err
-		}
-		return info, string(info.ServiceState), nil
-	}, -1, -1, -1, -1)
+// clusterStatus adapts GetCluster to dbCluster.StatusGetter.
+func (r *mariadbClusterResource) clusterStatus(ctx context.Context, clusterId string) (string, int, error) {
+	info, httpStatus, err := r.client.GetCluster(ctx, clusterId)
+	if info == nil {
+		return "", httpStatus, err
+	}
+	return string(info.ServiceState), httpStatus, err
 }

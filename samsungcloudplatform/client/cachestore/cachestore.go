@@ -3,11 +3,11 @@ package cachestore
 import (
 	"context"
 
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	cachestore "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/cachestore/1.2"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	cachestore "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/cachestore/1.3"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
 )
 
 type Client struct {
@@ -97,42 +97,40 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 	}
 
 	// InstanceGroups
-	var convertedInstanceGroups []cachestore.RedisInstanceGroupRequest
-	for _, igElem := range request.InstanceGroups.Elements() {
-		igObj := igElem.(types.Object)
-		ig := database.InstanceGroup{
-			Id:                 igObj.Attributes()["id"].(types.String),
-			RoleType:           igObj.Attributes()["role_type"].(types.String),
-			ServerTypeName:     igObj.Attributes()["server_type_name"].(types.String),
-			BlockStorageGroups: igObj.Attributes()["block_storage_groups"].(types.List),
-			Instances:          igObj.Attributes()["instances"].(types.List),
-		}
-
-		var convertedBlockStorage []cachestore.RedisBlockStorageGroupRequest
-		for _, bsElem := range ig.BlockStorageGroups.Elements() {
-			bsObj := bsElem.(types.Object)
-			convertedBlockStorage = append(convertedBlockStorage, cachestore.RedisBlockStorageGroupRequest{
-				RoleType:   cachestore.OsDataBlockStorageGroupRoleType(bsObj.Attributes()["role_type"].(types.String).ValueString()),
-				SizeGb:     bsObj.Attributes()["size_gb"].(types.Int32).ValueInt32(),
-				VolumeType: cachestore.VolumeType(bsObj.Attributes()["volume_type"].(types.String).ValueString()).Ptr(),
+	var convertedInstanceGroups []cachestore.RedisInstanceGroupRequestV1Dot3
+	var igVals []database.InstanceGroup
+	request.InstanceGroups.ElementsAs(context.Background(), &igVals, false)
+	for _, instanceGroup := range igVals {
+		var convertedBlockStorage []cachestore.RedisBlockStorageGroupRequestWithQos
+		var bsVals []database.BlockStorageGroup
+		instanceGroup.BlockStorageGroups.ElementsAs(context.Background(), &bsVals, false)
+		for _, blockStorage := range bsVals {
+			convertedBlockStorage = append(convertedBlockStorage, cachestore.RedisBlockStorageGroupRequestWithQos{
+				RoleType:      cachestore.OsDataBlockStorageGroupRoleType(blockStorage.RoleType.ValueString()),
+				SizeGb:        blockStorage.SizeGb.ValueInt32(),
+				VolumeType:    cachestore.VolumeType(blockStorage.VolumeType.ValueString()).Ptr(),
+				MaxIops:       *cachestore.NewNullableInt32(blockStorage.MaxIops.ValueInt32Pointer()),
+				MaxThroughput: *cachestore.NewNullableInt32(blockStorage.MaxThroughput.ValueInt32Pointer()),
 			})
 		}
 
-		var convertedInstance []cachestore.CachestoreInstanceRequest
-		for _, instElem := range ig.Instances.Elements() {
-			instObj := instElem.(types.Object)
-			convertedInstance = append(convertedInstance, cachestore.CachestoreInstanceRequest{
-				RoleType:         cachestore.CacheStoreInstanceRoleType(instObj.Attributes()["role_type"].(types.String).ValueString()),
-				ServiceIpAddress: *cachestore.NewNullableString(instObj.Attributes()["service_ip_address"].(types.String).ValueStringPointer()),
-				PublicIpId:       *cachestore.NewNullableString(instObj.Attributes()["public_ip_id"].(types.String).ValueStringPointer()),
+		var convertedInstance []cachestore.CachestoreInstanceRequestV1Dot3
+		var instVals []database.Instance
+		instanceGroup.Instances.ElementsAs(context.Background(), &instVals, false)
+		for _, instance := range instVals {
+			convertedInstance = append(convertedInstance, cachestore.CachestoreInstanceRequestV1Dot3{
+				RoleType:         cachestore.CacheStoreInstanceRoleType(instance.RoleType.ValueString()),
+				ServiceIpAddress: *cachestore.NewNullableString(instance.ServiceIpAddress.ValueStringPointer()),
+				PublicIpId:       *cachestore.NewNullableString(instance.PublicIpId.ValueStringPointer()),
+				ZoneName:         *cachestore.NewNullableString(instance.ZoneName.ValueStringPointer()),
 			})
 		}
 
-		convertedInstanceGroups = append(convertedInstanceGroups, cachestore.RedisInstanceGroupRequest{
+		convertedInstanceGroups = append(convertedInstanceGroups, cachestore.RedisInstanceGroupRequestV1Dot3{
 			BlockStorageGroups: convertedBlockStorage,
 			Instances:          convertedInstance,
-			RoleType:           cachestore.CacheStoreInstanceGroupRoleType(ig.RoleType.ValueString()),
-			ServerTypeName:     ig.ServerTypeName.ValueString(),
+			RoleType:           cachestore.CacheStoreInstanceGroupRoleType(instanceGroup.RoleType.ValueString()),
+			ServerTypeName:     instanceGroup.ServerTypeName.ValueString(),
 		})
 	}
 
@@ -161,7 +159,7 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 		TagsObject = append(TagsObject, tagObject)
 	}
 
-	req = req.RedisClusterCreateRequestV1Dot1(cachestore.RedisClusterCreateRequestV1Dot1{
+	req = req.RedisClusterCreateRequestV1Dot3(cachestore.RedisClusterCreateRequestV1Dot3{
 		AllowableIpAddresses:      allowableIpAddresses,
 		DbaasEngineVersionId:      request.DbaasEngineVersionId.ValueString(),
 		HaEnabled:                 request.HaEnabled.ValueBoolPointer(),
@@ -191,7 +189,7 @@ func (client *Client) CheckMaintenanceOption(maintenanceOption *MaintenanceOptio
 	return !maintenanceOption.UseMaintenanceOption.ValueBool() || (maintenanceOption.StartingDayOfWeek.IsNull() && maintenanceOption.StartingTime.IsNull() && maintenanceOption.PeriodHour.IsNull())
 }
 
-func (client *Client) GetCluster(ctx context.Context, clusterId string) (*cachestore.RedisClusterDetailResponseV1Dot1, int, error) {
+func (client *Client) GetCluster(ctx context.Context, clusterId string) (*cachestore.RedisClusterDetailResponseV1Dot3, int, error) {
 	req := client.sdkClient.CachestoreV1CacheStoreClustersApiAPI.CachestoreShowCluster(ctx, clusterId)
 	resp, httpResponse, err := req.Execute()
 	if httpResponse == nil {
@@ -262,15 +260,21 @@ func (client *Client) SetServerType(ctx context.Context, instanceGroupId string,
 	return err
 }
 
-func (client *Client) SetBlockStorageSize(ctx context.Context, blockStorageGroupId string, sizeGb int32) error {
+func (client *Client) ResizeBlockStorage(ctx context.Context, blockStorageGroupId string, sizeGb int32, maxIops int32, maxThroughput int32) error {
 	req := client.sdkClient.CachestoreV1CacheStoreInstancesApiAPI.CachestoreSetBlockStorageSize(ctx, blockStorageGroupId)
-	reqState := &cachestore.ResizeBlockStorageGroupRequest{SizeGb: sizeGb}
-	req = req.ResizeBlockStorageGroupRequest(*reqState)
+	reqState := &cachestore.RedisResizeBlockStorageGroupRequestV1Dot3{SizeGb: sizeGb}
+	if maxIops != 0 {
+		reqState.MaxIops = *cachestore.NewNullableInt32(&maxIops)
+	}
+	if maxThroughput != 0 {
+		reqState.MaxThroughput = *cachestore.NewNullableInt32(&maxThroughput)
+	}
+	req = req.RedisResizeBlockStorageGroupRequestV1Dot3(*reqState)
 	_, _, err := req.Execute()
 	return err
 }
 
-func MapInstanceGroupResponses(sdkResp []cachestore.RedisInstanceGroupResponse) []database.InstanceGroupResponse {
+func MapInstanceGroupResponses(sdkResp []cachestore.RedisInstanceGroupResponseWithZone) []database.InstanceGroupResponse {
 	if sdkResp == nil {
 		return nil
 	}
@@ -279,23 +283,35 @@ func MapInstanceGroupResponses(sdkResp []cachestore.RedisInstanceGroupResponse) 
 	for i, ig := range sdkResp {
 		bsGroups := make([]database.BlockStorageGroupResponse, len(ig.BlockStorageGroups))
 		for j, bs := range ig.BlockStorageGroups {
+			var maxIops, maxThroughput int32
+			if v := bs.MaxIops.Get(); v != nil {
+				maxIops = *v
+			}
+			if v := bs.MaxThroughput.Get(); v != nil {
+				maxThroughput = *v
+			}
 			bsGroups[j] = database.BlockStorageGroupResponse{
-				Id:         bs.Id,
-				Name:       bs.Name,
-				RoleType:   string(bs.RoleType),
-				SizeGb:     bs.SizeGb,
-				VolumeType: string(bs.VolumeType),
+				Id:            bs.Id,
+				Name:          bs.Name,
+				RoleType:      string(bs.RoleType),
+				SizeGb:        bs.SizeGb,
+				VolumeType:    string(bs.VolumeType),
+				MaxIops:       maxIops,
+				MaxThroughput: maxThroughput,
 			}
 		}
 
 		instances := make([]database.InstanceResponse, len(ig.Instances))
 		for j, it := range ig.Instances {
-			var pubIP, serviceIP string
+			var pubIP, serviceIP, zoneName string
 			if it.ServiceIpAddress.Get() != nil {
 				serviceIP = *it.ServiceIpAddress.Get()
 			}
 			if it.PublicIpId.Get() != nil {
 				pubIP = *it.PublicIpId.Get()
+			}
+			if it.Zone.Get() != nil {
+				zoneName = *it.Zone.Get()
 			}
 
 			instances[j] = database.InstanceResponse{
@@ -303,6 +319,7 @@ func MapInstanceGroupResponses(sdkResp []cachestore.RedisInstanceGroupResponse) 
 				PublicIpId:       pubIP,
 				RoleType:         string(it.RoleType),
 				ServiceIpAddress: serviceIP,
+				ZoneName:         zoneName,
 			}
 		}
 
@@ -324,4 +341,28 @@ func (client *Client) GetInstance(ctx context.Context, clusterId string, instanc
 	req := client.sdkClient.CachestoreV1CacheStoreInstancesApiAPI.CachestoreShowInstance(ctx, clusterId, instanceName)
 	resp, _, err := req.Execute()
 	return resp, err
+}
+
+// SetMaintenance sets or updates the weekly maintenance window. startHour and
+// startMinute are the HH and mm of the HHMM start time.
+func (client *Client) SetMaintenance(ctx context.Context, clusterId string, startDayOfWeek string, startHour string, startMinute string, termHour string) error {
+	day, err := cachestore.NewDayOfWeekFromValue(startDayOfWeek)
+	if err != nil {
+		return err
+	}
+	req := client.sdkClient.CachestoreV1CacheStoreMaintenanceApiAPI.CachestoreSetMaintenance(ctx, clusterId)
+	req = req.MaintenanceRequest(cachestore.MaintenanceRequest{
+		StartDayOfWeek: *day,
+		StartTime:      startHour,
+		StartMinute:    startMinute,
+		TermHour:       termHour,
+	})
+	_, _, err = req.Execute()
+	return err
+}
+
+// UnsetMaintenance removes the weekly maintenance window.
+func (client *Client) UnsetMaintenance(ctx context.Context, clusterId string) error {
+	_, _, err := client.sdkClient.CachestoreV1CacheStoreMaintenanceApiAPI.CachestoreUnsetMaintenance(ctx, clusterId).Execute()
+	return err
 }

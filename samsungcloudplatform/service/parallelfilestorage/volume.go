@@ -3,19 +3,18 @@ package parallelfilestorage
 import (
 	"context"
 	"fmt"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/parallelfilestorage"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpparallelfilestorage "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/parallelfilestorage/1.1"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/parallelfilestorage"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpparallelfilestorage "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/parallelfilestorage/1.2"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -27,9 +26,10 @@ import (
 const reasonPrefix = "\nReason: "
 
 var (
-	_ resource.Resource              =   &parallelFileStorageVolumeResource{}
-	_ resource.ResourceWithConfigure =   &parallelFileStorageVolumeResource{}
-	_ resource.ResourceWithImportState = &parallelFileStorageVolumeResource{}
+	_ resource.Resource                 = &parallelFileStorageVolumeResource{}
+	_ resource.ResourceWithConfigure    = &parallelFileStorageVolumeResource{}
+	_ resource.ResourceWithImportState  = &parallelFileStorageVolumeResource{}
+	_ resource.ResourceWithUpgradeState = &parallelFileStorageVolumeResource{}
 )
 
 func NewParallelFileStorageVolumeResource() resource.Resource {
@@ -51,6 +51,9 @@ func (r *parallelFileStorageVolumeResource) Schema(_ context.Context, _ resource
 }
 func VolumeResourceSchema() schema.Schema {
 	return schema.Schema{
+		Version: 1,
+		Description: "Manages a Parallel File Storage Volume on Samsung Cloud Platform.\n" +
+			"Access rules are managed with the separate `samsungcloudplatformv2_parallel_filestorage_access_rule` resource.",
 		Attributes: map[string]schema.Attribute{
 			"account_id": schema.StringAttribute{
 				Computed: true,
@@ -101,6 +104,21 @@ func VolumeResourceSchema() schema.Schema {
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
+			"type_name": schema.StringAttribute{
+				Required: true,
+				Description: "Volume Type Name \n" +
+					"  - example : 'SSD_IB' \n",
+				PlanModifiers: []planmodifier.String{
+					// Do not replace volumes upgraded from schema v0, whose type_name is still null in state.
+					stringplanmodifier.RequiresReplaceIf(
+						func(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+							resp.RequiresReplace = !req.StateValue.IsNull()
+						},
+						"Changing type_name forces replacement, except when it is unset in a state upgraded from schema v0.",
+						"Changing `type_name` forces replacement, except when it is unset in a state upgraded from schema v0.",
+					),
+				},
+			},
 			"zone": schema.StringAttribute{
 				Required:    true,
 				Description: "Zone",
@@ -111,36 +129,6 @@ func VolumeResourceSchema() schema.Schema {
 				MarkdownDescription: "Volume State",
 			},
 			"tags": tag.ResourceSchema(),
-			common.ToSnakeCase("AccessRules"): schema.SetNestedAttribute{
-				Description: "Object of AccessRule",
-				Optional:    true,
-				PlanModifiers: []planmodifier.Set{
-					setplanmodifier.UseStateForUnknown(),
-				},
-				NestedObject: schema.NestedAttributeObject{
-					Attributes: map[string]schema.Attribute{
-						common.ToSnakeCase("ObjectId"): schema.StringAttribute{
-							Description: "Object Id \n" +
-								"  - example : '43fq3347-02q4-4aa8-ccf9-affe4917bb6f' \n",
-							Computed: true,
-							Optional: true,
-							PlanModifiers: []planmodifier.String{
-								stringplanmodifier.UseStateForUnknown(),
-							},
-						},
-						common.ToSnakeCase("ObjectType"): schema.StringAttribute{
-							Description: "Object Type" +
-								"  - example : 'VM' \n" +
-								"  - pattern: `^(VM|BM|GPU|GPU_NODE|ENDPOINT)$` \n",
-							Computed: true,
-							Optional: true,
-							PlanModifiers: []planmodifier.String{
-								stringplanmodifier.UseStateForUnknown(),
-							},
-						},
-					},
-				},
-			},
 		},
 	}
 }
@@ -207,16 +195,6 @@ func (r *parallelFileStorageVolumeResource) Create(ctx context.Context, request 
 	// Map response body to schema and populate Computed attribute values
 	plan.Id = types.StringValue(volume.Id)
 
-	// Update Access Rule
-	if len(plan.AccessRules) != 0 {
-		err := r.client.UpdateVolumeAccessRule(ctx, plan.Id.ValueString(), plan.AccessRules, "add")
-		if err != nil {
-			detail := client.GetDetailFromError(err)
-			response.Diagnostics.AddError("Error Updating AccessRule",
-				"Could not update AccessRule, unexpected error: "+err.Error()+reasonPrefix+detail)
-			return
-		}
-	}
 	tagsMap, err := tag.GetTags(r.clients, "parallel-filestorage", "volume", volume.Id, false)
 
 	if err != nil {
@@ -229,14 +207,7 @@ func (r *parallelFileStorageVolumeResource) Create(ctx context.Context, request 
 
 	tagsMap = common.NullTagCheck(tagsMap, plan.Tags)
 
-	state, err := r.MapGetResponseToState(ctx, volume, plan, tagsMap)
-	if err != nil {
-		response.Diagnostics.AddError(
-			"Error Reading Server",
-			err.Error(),
-		)
-		return
-	}
+	state := r.MapGetResponseToState(volume, plan, tagsMap)
 
 	diags = response.State.Set(ctx, state)
 	response.Diagnostics.Append(diags...)
@@ -275,7 +246,7 @@ func (r *parallelFileStorageVolumeResource) Read(ctx context.Context, request re
 	}
 	tagsMap = common.NullTagCheck(tagsMap, state.Tags)
 
-	newState, err := r.MapGetResponseToState(ctx, data, state, tagsMap)
+	newState := r.MapGetResponseToState(data, state, tagsMap)
 
 	// Set refreshed state
 	diags = response.State.Set(ctx, &newState)
@@ -323,28 +294,6 @@ func (r *parallelFileStorageVolumeResource) Update(ctx context.Context, request 
 		return
 	}
 
-	//--------------- AccessRule Update ---------------//
-	addRule, removeRule := r.ProcessAccessRules(state.AccessRules, plan.AccessRules)
-	if addRule != nil {
-		err := r.client.UpdateVolumeAccessRule(ctx, state.Id.ValueString(), addRule, "add")
-		if err != nil {
-			detail := client.GetDetailFromError(err)
-			response.Diagnostics.AddError("Error Updating AccessRule",
-				"Could not update AccessRule, unexpected error: "+err.Error()+reasonPrefix+detail)
-			return
-		}
-	}
-
-	if removeRule != nil {
-		err := r.client.UpdateVolumeAccessRule(ctx, state.Id.ValueString(), removeRule, "remove")
-		if err != nil {
-			detail := client.GetDetailFromError(err)
-			response.Diagnostics.AddError("Error Updating AccessRule",
-				"Could not update AccessRule, unexpected error: "+err.Error()+reasonPrefix+detail)
-			return
-		}
-	}
-
 	tagElements := plan.Tags.Elements()
 	tagsMap, err := tag.UpdateTags(r.clients, "parallel-filestorage", "volume", plan.Id.ValueString(), tagElements, false)
 	if err != nil {
@@ -356,7 +305,7 @@ func (r *parallelFileStorageVolumeResource) Update(ctx context.Context, request 
 	}
 	tagsMap = common.NullTagCheck(tagsMap, plan.Tags)
 
-	newState, err := r.MapGetResponseToState(ctx, data, plan, tagsMap)
+	newState := r.MapGetResponseToState(data, plan, tagsMap)
 	diags = response.State.Set(ctx, newState)
 	response.Diagnostics.Append(diags...)
 
@@ -372,88 +321,36 @@ func (r *parallelFileStorageVolumeResource) Delete(ctx context.Context, request 
 	if response.Diagnostics.HasError() {
 		return
 	}
-	// Check Access Rules
-	if len(state.AccessRules) != 0 {
-		// Update AccessRules (remove)
-		err := r.client.UpdateVolumeAccessRule(ctx, state.Id.ValueString(), state.AccessRules, "remove")
-		if err != nil {
-			detail := client.GetDetailFromError(err)
-			response.Diagnostics.AddError("Error Updating AccessRule",
-				"Could not update AccessRule, unexpected error: "+err.Error()+reasonPrefix+detail)
-			return
-		}
-	}
 
-	// Delete
 	err := r.client.DeleteVolume(ctx, state.Id.ValueString())
 	if err != nil {
 		detail := client.GetDetailFromError(err)
 		response.Diagnostics.AddError(
 			"Error Deleting Volume",
-			"Could not delete Volume, unexpected error: "+err.Error()+reasonPrefix+detail,
+			"Could not delete Volume, unexpected error: "+err.Error()+reasonPrefix+detail+
+				"\nA volume cannot be deleted while access rules remain. "+
+				"Rules managed by this configuration are removed first via dependency ordering; "+
+				"rules registered by external automation (e.g. K8s Auto Scaling) are intentionally NOT removed by Terraform. "+
+				"Inspect remaining rules with the samsungcloudplatformv2_parallel_filestorage_access_rules data source, "+
+				"remove them from their owning system (stop the consumers first), then retry.",
 		)
 		return
 	}
 }
 
-func (r *parallelFileStorageVolumeResource) ProcessAccessRules(stateRules, planRules []parallelfilestorage.AccessRuleResource) ([]parallelfilestorage.AccessRuleResource, []parallelfilestorage.AccessRuleResource) {
-	existingRules := make(map[string]parallelfilestorage.AccessRuleResource)
-	for _, rule := range stateRules {
-		existingRules[rule.ObjectId.ValueString()] = rule
-	}
-
-	var toAdd, toRemove []parallelfilestorage.AccessRuleResource
-
-	// Add or Existing Access Rule
-	for _, planRule := range planRules {
-		objectId := planRule.ObjectId.ValueString()
-		if _, exists := existingRules[objectId]; !exists {
-			toAdd = append(toAdd, planRule)
-		}
-		delete(existingRules, objectId)
-	}
-
-	// Check Remove Access Rule
-	for _, rule := range existingRules {
-		toRemove = append(toRemove, rule)
-	}
-
-	return toAdd, toRemove
-}
-
-func (r *parallelFileStorageVolumeResource) MapGetResponseToState(ctx context.Context, resp *scpparallelfilestorage.VolumeShowResponseV1Dot1, state parallelfilestorage.VolumeResource, tagsMap types.Map) (parallelfilestorage.VolumeResource, error) {
-
-	// AccessRule
-	getAccessRule, err := r.client.GetVolumeAccessRules(ctx, resp.Id)
-
-	if err != nil {
-		return parallelfilestorage.VolumeResource{}, err
-	}
-
-	accessRules := []parallelfilestorage.AccessRuleResource{}
-	if len(getAccessRule.AccessRules) == 0 && state.AccessRules != nil {
-		accessRules = []parallelfilestorage.AccessRuleResource{}
-	} else {
-		for _, rules := range getAccessRule.AccessRules {
-			rule := parallelfilestorage.AccessRuleResource{
-				ObjectId:   types.StringValue(rules.ObjectId),
-				ObjectType: types.StringValue(rules.ObjectType),
-			}
-			accessRules = append(accessRules, rule)
-		}
-	}
+func (r *parallelFileStorageVolumeResource) MapGetResponseToState(resp *scpparallelfilestorage.VolumeShowResponseV1Dot1, state parallelfilestorage.VolumeResource, tagsMap types.Map) parallelfilestorage.VolumeResource {
 	return parallelfilestorage.VolumeResource{
-		AccountId:   types.StringValue(resp.AccountId),
-		CreatedAt:   types.StringValue(resp.CreatedAt.Format(time.RFC3339)),
-		Id:          types.StringValue(resp.Id),
-		Name:        types.StringValue(state.Name.ValueString()),
-		NameUuid:    types.StringValue(resp.Name),
-		State:       types.StringValue(resp.State),
-		Zone:        types.StringValue(resp.Zone),
-		CapacityTb:  types.Int32Value(resp.CapacityTb),
-		Tags:        tagsMap,
-		AccessRules: accessRules,
-	}, nil
+		AccountId:  types.StringValue(resp.AccountId),
+		CreatedAt:  types.StringValue(resp.CreatedAt.Format(time.RFC3339)),
+		Id:         types.StringValue(resp.Id),
+		Name:       types.StringValue(state.Name.ValueString()),
+		NameUuid:   types.StringValue(resp.Name),
+		State:      types.StringValue(resp.State),
+		TypeName:   types.StringValue(resp.TypeName),
+		Zone:       types.StringValue(resp.Zone),
+		CapacityTb: types.Int32Value(resp.CapacityTb),
+		Tags:       tagsMap,
+	}
 }
 
 func waitForVolumeStatus(ctx context.Context, parallelFilestorageClient *parallelfilestorage.Client, id string, pendingStates []string, targetStates []string) (*scpparallelfilestorage.VolumeShowResponseV1Dot1, error) {
@@ -480,4 +377,68 @@ func (r *parallelFileStorageVolumeResource) ImportState(ctx context.Context, req
 	}
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), parts[0])...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("name"), parts[1])...)
+}
+
+// State Upgrader: v0 (access_rules included, type_name absent) → v1 (access_rules removed, type_name added)
+//
+// type_name is left null here; the next Read refreshes it from the API before plan,
+// so existing volumes are not replaced because of the new RequiresReplace attribute.
+// Access rules that were managed through the volume stay on the server untouched.
+// To keep managing them in Terraform, import them as samsungcloudplatformv2_parallel_filestorage_access_rule.
+
+// volumeResourceSchemaV0 is used only as PriorSchema to decode v0 state; the framework reads its type
+// (PriorSchema.Type()) and never plans with it. Attribute flags therefore do not matter and every
+// attribute is declared Optional — plan modifiers would never run here.
+func volumeResourceSchemaV0() schema.Schema {
+	return schema.Schema{
+		Attributes: map[string]schema.Attribute{
+			"account_id":  schema.StringAttribute{Optional: true},
+			"created_at":  schema.StringAttribute{Optional: true},
+			"capacity_tb": schema.Int32Attribute{Optional: true},
+			"id":          schema.StringAttribute{Optional: true},
+			"name":        schema.StringAttribute{Optional: true},
+			"name_uuid":   schema.StringAttribute{Optional: true},
+			"zone":        schema.StringAttribute{Optional: true},
+			"state":       schema.StringAttribute{Optional: true},
+			"tags":        tag.ResourceSchema(),
+			"access_rules": schema.SetNestedAttribute{
+				Optional: true,
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"object_id":   schema.StringAttribute{Optional: true},
+						"object_type": schema.StringAttribute{Optional: true},
+					},
+				},
+			},
+		},
+	}
+}
+
+func (r *parallelFileStorageVolumeResource) UpgradeState(ctx context.Context) map[int64]resource.StateUpgrader {
+	schemaV0 := volumeResourceSchemaV0()
+	return map[int64]resource.StateUpgrader{
+		0: {
+			PriorSchema: &schemaV0,
+			StateUpgrader: func(ctx context.Context, req resource.UpgradeStateRequest, resp *resource.UpgradeStateResponse) {
+				var prior parallelfilestorage.VolumeModelV0
+				resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
+				if resp.Diagnostics.HasError() {
+					return
+				}
+				upgraded := parallelfilestorage.VolumeResource{
+					AccountId:  prior.AccountId,
+					CapacityTb: prior.CapacityTb,
+					CreatedAt:  prior.CreatedAt,
+					Id:         prior.Id,
+					Name:       prior.Name,
+					NameUuid:   prior.NameUuid,
+					State:      prior.State,
+					TypeName:   types.StringNull(),
+					Zone:       prior.Zone,
+					Tags:       prior.Tags,
+				}
+				resp.Diagnostics.Append(resp.State.Set(ctx, upgraded)...)
+			},
+		},
+	}
 }

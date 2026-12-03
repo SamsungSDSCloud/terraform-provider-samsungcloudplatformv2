@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	securitygroupv1d1 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/securitygroupv1d1"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/config"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	securitygroupv1d2 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/securitygroupv1d2"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/config"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -73,6 +73,11 @@ func TestAccAddressGroupResource(t *testing.T) {
 					resource.TestCheckResourceAttr(resourceName, "addresses.#", "1"),
 					resource.TestCheckResourceAttr(resourceName, "tags.env", "test"),
 				),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PostApplyPostRefresh: []plancheck.PlanCheck{
+						plancheck.ExpectEmptyPlan(),
+					},
+				},
 			},
 			{ // step3. remove one address and add two different ones at the same time
 				PreConfig: func() { t.Log("[UPDATE] removing 10.0.0.1/32, adding 192.168.1.0/24 and 172.16.0.0/16") },
@@ -87,6 +92,11 @@ func TestAccAddressGroupResource(t *testing.T) {
 					resource.TestCheckTypeSetElemAttr(resourceName, "addresses.*", "192.168.1.0/24"),
 					resource.TestCheckTypeSetElemAttr(resourceName, "addresses.*", "172.16.0.0/16"),
 				),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PostApplyPostRefresh: []plancheck.PlanCheck{
+						plancheck.ExpectEmptyPlan(),
+					},
+				},
 			},
 			{ // step4. import state check
 				PreConfig: func() { t.Log("[IMPORT] importing by ID") },
@@ -202,7 +212,7 @@ func sweepAddressGroup(_ string) error {
 		return fmt.Errorf("error getting client: %v", err)
 	}
 
-	if err := inst.Client.SecurityGroupV1d1.DeleteAddressGroup(context.Background(), createdAddressGroupId); err != nil {
+	if err := inst.Client.SecurityGroupV1d2.DeleteAddressGroup(context.Background(), createdAddressGroupId); err != nil {
 		return fmt.Errorf("error deleting address group %s: %v", createdAddressGroupId, err)
 	}
 
@@ -262,7 +272,7 @@ func TestAccAddressGroupResourceModifyPlanPreventsChange(t *testing.T) {
 // model exposes all expected attribute type keys.
 func TestAddressGroupAttributeTypes(t *testing.T) {
 	t.Log("[UNIT] verifying AddressGroup model attribute types")
-	ag := securitygroupv1d1.AddressGroup{}
+	ag := securitygroupv1d2.AddressGroup{}
 	types := ag.AttributeTypes()
 
 	expectedKeys := []string{

@@ -69,6 +69,8 @@ Read-Only:
 - `instance_groups` (Attributes List) InstanceGroups (see [below for nested schema](#nestedatt--cluster--instance_groups))
 - `is_kernel_patchable` (Boolean) Whether the kernel can be patched
   - example: true
+- `local_subnet_id` (String) Local Subnet ID for the heartbeat network
+  - example: YOUR RESOURCE'S LOCAL_SUBNET_ID
 - `maintenance_option` (Attributes) MaintenanceOption (see [below for nested schema](#nestedatt--cluster--maintenance_option))
 - `modified_at` (String) Modified At
   - example: 2024-05-17T00:23:17Z
@@ -159,6 +161,10 @@ Read-Only:
 
 - `id` (String) Block storage group ID
   - example: YOUR RESOURCE'S ID
+- `max_iops` (Number) Maximum IOPS (SSD_Provisioned)
+  - example: 10000
+- `max_throughput` (Number) Maximum throughput in MB/s (SSD_Provisioned)
+  - example: 500
 - `name` (String) Block storage group name
   - example: cluster-Disk-00
 - `role_type` (String) Block storage role type
@@ -174,6 +180,8 @@ Read-Only:
 
 Read-Only:
 
+- `local_ip_address` (String) Local IP address in the Local Subnet
+  - example: 10.0.0.10
 - `name` (String) Instance name
   - example: test001
 - `public_ip_id` (String) Public IP ID
@@ -182,6 +190,8 @@ Read-Only:
   - example: ACTIVE
 - `service_ip_address` (String) User subnet IP address
   - example: 192.168.4.22
+- `zone_name` (String) Zone name of the instance
+  - example: kr-west1-a
 
 
 

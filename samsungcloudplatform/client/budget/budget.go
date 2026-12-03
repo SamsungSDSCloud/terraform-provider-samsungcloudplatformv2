@@ -3,29 +3,30 @@ package budget
 import (
 	"context"
 	"math"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	budget "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/budget/1.1"
+	"strconv"
+
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	budget "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/budget/1.1"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-func convertAmountToFloat64(amount types.Number) float64 {
-    if amount.IsNull() || amount.IsUnknown() {
-        return 0.0
-    }
-    bigFloat := amount.ValueBigFloat()
-    if bigFloat == nil {
-        return 0.0
-    }
-    f, _ := bigFloat.Float64()
-    return f
+func convertToBudgetAmount(value float64) budget.Amount {
+	str := strconv.FormatFloat(value, 'f', -1, 64)
+	return budget.Amount{
+		String: &str,
+	}
 }
 
-// float64 → budget.Amount 변환
-func convertToBudgetAmount(value float64) budget.Amount {
-    f32 := float32(value)
-    return budget.Amount{
-        Float32: &f32,
-    }
+func convertAmountToFloat64(amount types.Number) float64 {
+	if amount.IsNull() || amount.IsUnknown() {
+		return 0.0
+	}
+	bigFloat := amount.ValueBigFloat()
+	if bigFloat == nil {
+		return 0.0
+	}
+	f, _ := bigFloat.Float64()
+	return f
 }
 
 type Client struct {
@@ -171,7 +172,7 @@ func (client *Client) SetAccountBudget(ctx context.Context, budgetId string, req
 	}
 
 	req = req.BudgetSetRequest(budget.BudgetSetRequest{
-		Amount:       convertToBudgetAmount(convertAmountToFloat64(request.Amount)),
+		Amount:        convertToBudgetAmount(convertAmountToFloat64(request.Amount)),
 		Name:          request.Name.ValueString(),
 		Notifications: *budget.NewNullableNotificationSettingNew(convertNotifications),
 		Prevention:    *budget.NewNullablePreventionSettingNew(convertPrevention),

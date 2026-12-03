@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	vpc "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/vpc/1.3"
+	vpc "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/vpc/1.3"
 )
 
 func (client *Client) GetNatGateway(ctx context.Context, natGatewayId string) (*vpc.NatGatewayShowResponseV1Dot3, error) {

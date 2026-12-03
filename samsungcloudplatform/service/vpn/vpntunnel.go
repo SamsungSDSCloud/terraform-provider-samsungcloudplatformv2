@@ -6,27 +6,27 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/vpn"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpvpn "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/vpn/1.1"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/vpn"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpvpn "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/vpn/1.1"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 // Ensure the implementation satisfies the expected interfaces.
 var (
-	_ resource.Resource              = &vpnVpnTunnelResource{}
-	_ resource.ResourceWithConfigure = &vpnVpnTunnelResource{}
+	_ resource.Resource                = &vpnVpnTunnelResource{}
+	_ resource.ResourceWithConfigure   = &vpnVpnTunnelResource{}
 	_ resource.ResourceWithImportState = &vpnVpnTunnelResource{}
 )
 
@@ -52,34 +52,34 @@ func (r *vpnVpnTunnelResource) Schema(_ context.Context, _ resource.SchemaReques
 		Description: "Manages VPN tunnels for encrypted site-to-site connections.",
 		Attributes: map[string]schema.Attribute{
 			"tags": tag.ResourceSchema(),
-		"id": schema.StringAttribute{
-			Description: "The unique identifier of the resource.\n" +
-				"  - example: 6a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d",
-			Computed: true,
+			"id": schema.StringAttribute{
+				Description: "The unique identifier of the resource.\n" +
+					"  - example: 6a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d",
+				Computed: true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-		"description": schema.StringAttribute{
-			Description: "A brief explanation or note about this resource.\n" +
-				"  - example: VPN test\n" +
-				"  - constraints: maxLength: 40",
-			Optional: true,
-			Computed: true,
-			Default: stringdefault.StaticString(""),
-		},
-		"name": schema.StringAttribute{
-			Description: "The name of the resource.\n" +
-				"  - example: vpnGWProd\n" +
-				"  - valid: English letters and numbers only\n" +
-				"  - constraints: minLength: 1, maxLength: 20",
-			Required: true,
-		},
-		"vpn_gateway_id": schema.StringAttribute{
-			Description: "The identifier of the VPN gateway that the resource belongs to.\n" +
-				"  - example: 01c543eb4b8d42a9a3502345d4025147",
-			Required: true,
-		},
+			"description": schema.StringAttribute{
+				Description: "A brief explanation or note about this resource.\n" +
+					"  - example: VPN test\n" +
+					"  - constraints: maxLength: 40",
+				Optional: true,
+				Computed: true,
+				Default:  stringdefault.StaticString(""),
+			},
+			"name": schema.StringAttribute{
+				Description: "The name of the resource.\n" +
+					"  - example: vpnGWProd\n" +
+					"  - valid: English letters and numbers only\n" +
+					"  - constraints: minLength: 1, maxLength: 20",
+				Required: true,
+			},
+			"vpn_gateway_id": schema.StringAttribute{
+				Description: "The identifier of the VPN gateway that the resource belongs to.\n" +
+					"  - example: 01c543eb4b8d42a9a3502345d4025147",
+				Required: true,
+			},
 			"phase1": schema.SingleNestedAttribute{
 				Required: true,
 				Attributes: map[string]schema.Attribute{
@@ -173,155 +173,155 @@ func (r *vpnVpnTunnelResource) Schema(_ context.Context, _ resource.SchemaReques
 					},
 				},
 			},
-		common.ToSnakeCase("VpnTunnel"): schema.SingleNestedAttribute{
-			Description: "VPN Tunnel",
-			Computed:    true,
-			Attributes: map[string]schema.Attribute{
-				common.ToSnakeCase("AccountId"): schema.StringAttribute{
-					Description: "The account ID associated with the resource.\n" +
-						"  - example: 297615908b8e4ec69520a99a6777add3",
-					Computed:    true,
-				},
-				common.ToSnakeCase("CreatedAt"): schema.StringAttribute{
-					Description: "The timestamp when the resource was created in ISO 8601 format.\n" +
-						"  - example: 2025-01-15T10:30:00Z",
-					Computed:    true,
-				},
-				common.ToSnakeCase("CreatedBy"): schema.StringAttribute{
-					Description: "The user ID that created the resource.\n" +
-						"  - example: 6a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d",
-					Computed:    true,
-				},
-				common.ToSnakeCase("Description"): schema.StringAttribute{
-					Description: "A brief explanation or note about this resource.\n" +
-						"  - example: VPN test",
-					Computed:    true,
-				},
-				common.ToSnakeCase("Id"): schema.StringAttribute{
-					Description: "The unique identifier of the resource.\n" +
-						"  - example: 6a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d",
-					Computed:    true,
-				},
-				common.ToSnakeCase("ModifiedAt"): schema.StringAttribute{
-					Description: "The timestamp when the resource was last modified in ISO 8601 format.\n" +
-						"  - example: 2025-06-01T14:22:00Z",
-					Computed:    true,
-				},
-				common.ToSnakeCase("ModifiedBy"): schema.StringAttribute{
-					Description: "The user ID that modified the resource.\n" +
-						"  - example: 6a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d",
-					Computed:    true,
-				},
-				common.ToSnakeCase("Name"): schema.StringAttribute{
-					Description: "The name of the resource.\n" +
-						"  - example: vpnGWProd",
-					Computed:    true,
-				},
-				common.ToSnakeCase("State"): schema.StringAttribute{
-					Description: "The current state of the resource.\n" +
-						"  - example: ACTIVE",
-					Computed:    true,
-				},
-				common.ToSnakeCase("Status"): schema.StringAttribute{
-					Description: "The current status of the vpn tunnel.\n" +
-						"  - example: UP",
-					Computed:    true,
-				},
-				common.ToSnakeCase("VpcId"): schema.StringAttribute{
-					Description: "The identifier of the VPC that the resource belongs to.\n" +
-						"  - example: f32265726b694b32920aa3b111f4c715",
-					Computed:    true,
-				},
-				common.ToSnakeCase("VpcName"): schema.StringAttribute{
-					Description: "The name of the VPC that the resource belongs to.\n" +
-						"  - example: vpcProd01",
-					Computed:    true,
-				},
-				common.ToSnakeCase("VpnGatewayId"): schema.StringAttribute{
-					Description: "The identifier of the VPN gateway that the resource belongs to.\n" +
-						"  - example: 01c543eb4b8d42a9a3502345d4025147",
-					Computed:    true,
-				},
-				common.ToSnakeCase("VpnGatewayIpAddress"): schema.StringAttribute{
-					Description: "The IP address of the VPN gateway.\n" +
-						"  - example: 10.0.0.0/24",
-					Computed:    true,
-				},
-				common.ToSnakeCase("VpnGatewayName"): schema.StringAttribute{
-					Description: "The name of the VPN gateway that the resource belongs to.\n" +
-						"  - example: vpnGWProd",
-					Computed:    true,
-				},
-				common.ToSnakeCase("Phase1"): schema.SingleNestedAttribute{
-					Description: "The IKE phase 1 negotiation settings of the VPN tunnel.",
-					Computed:    true,
+			common.ToSnakeCase("VpnTunnel"): schema.SingleNestedAttribute{
+				Description: "VPN Tunnel",
+				Computed:    true,
+				Attributes: map[string]schema.Attribute{
+					common.ToSnakeCase("AccountId"): schema.StringAttribute{
+						Description: "The account ID associated with the resource.\n" +
+							"  - example: 297615908b8e4ec69520a99a6777add3",
+						Computed: true,
+					},
+					common.ToSnakeCase("CreatedAt"): schema.StringAttribute{
+						Description: "The timestamp when the resource was created in ISO 8601 format.\n" +
+							"  - example: 2025-01-15T10:30:00Z",
+						Computed: true,
+					},
+					common.ToSnakeCase("CreatedBy"): schema.StringAttribute{
+						Description: "The user ID that created the resource.\n" +
+							"  - example: 6a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d",
+						Computed: true,
+					},
+					common.ToSnakeCase("Description"): schema.StringAttribute{
+						Description: "A brief explanation or note about this resource.\n" +
+							"  - example: VPN test",
+						Computed: true,
+					},
+					common.ToSnakeCase("Id"): schema.StringAttribute{
+						Description: "The unique identifier of the resource.\n" +
+							"  - example: 6a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d",
+						Computed: true,
+					},
+					common.ToSnakeCase("ModifiedAt"): schema.StringAttribute{
+						Description: "The timestamp when the resource was last modified in ISO 8601 format.\n" +
+							"  - example: 2025-06-01T14:22:00Z",
+						Computed: true,
+					},
+					common.ToSnakeCase("ModifiedBy"): schema.StringAttribute{
+						Description: "The user ID that modified the resource.\n" +
+							"  - example: 6a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d",
+						Computed: true,
+					},
+					common.ToSnakeCase("Name"): schema.StringAttribute{
+						Description: "The name of the resource.\n" +
+							"  - example: vpnGWProd",
+						Computed: true,
+					},
+					common.ToSnakeCase("State"): schema.StringAttribute{
+						Description: "The current state of the resource.\n" +
+							"  - example: ACTIVE",
+						Computed: true,
+					},
+					common.ToSnakeCase("Status"): schema.StringAttribute{
+						Description: "The current status of the vpn tunnel.\n" +
+							"  - example: UP",
+						Computed: true,
+					},
+					common.ToSnakeCase("VpcId"): schema.StringAttribute{
+						Description: "The identifier of the VPC that the resource belongs to.\n" +
+							"  - example: f32265726b694b32920aa3b111f4c715",
+						Computed: true,
+					},
+					common.ToSnakeCase("VpcName"): schema.StringAttribute{
+						Description: "The name of the VPC that the resource belongs to.\n" +
+							"  - example: vpcProd01",
+						Computed: true,
+					},
+					common.ToSnakeCase("VpnGatewayId"): schema.StringAttribute{
+						Description: "The identifier of the VPN gateway that the resource belongs to.\n" +
+							"  - example: 01c543eb4b8d42a9a3502345d4025147",
+						Computed: true,
+					},
+					common.ToSnakeCase("VpnGatewayIpAddress"): schema.StringAttribute{
+						Description: "The IP address of the VPN gateway.\n" +
+							"  - example: 10.0.0.0/24",
+						Computed: true,
+					},
+					common.ToSnakeCase("VpnGatewayName"): schema.StringAttribute{
+						Description: "The name of the VPN gateway that the resource belongs to.\n" +
+							"  - example: vpnGWProd",
+						Computed: true,
+					},
+					common.ToSnakeCase("Phase1"): schema.SingleNestedAttribute{
+						Description: "The IKE phase 1 negotiation settings of the VPN tunnel.",
+						Computed:    true,
 						Attributes: map[string]schema.Attribute{
-						"dpd_retry_interval": schema.Int32Attribute{
-							Description: "The Dead Peer Detection retry interval in seconds.\n" +
-								"  - example: 60",
-							Computed:    true,
-						},
-						"ike_version": schema.Int32Attribute{
-							Description: "The IKE (Internet Key Exchange) protocol version.\n" +
-								"  - example: 2",
-							Computed:    true,
-						},
-						"life_time": schema.Int32Attribute{
-							Description: "The lifetime of the IKE phase 1 security association in seconds.\n" +
-								"  - example: 86400",
-							Computed:    true,
-						},
-						"peer_gateway_ip": schema.StringAttribute{
-							Description: "The IP address of the peer VPN gateway.\n" +
-								"  - example: 123.0.0.2",
-							Computed:    true,
-						},
-						"diffie_hellman_groups": schema.ListAttribute{
-							Description: "The list of Diffie-Hellman groups for IKE phase 1.\n" +
-								"  - example: [30, 31, 32]",
-							Computed:    true,
-							ElementType: types.Int32Type,
-						},
-						"encryptions": schema.ListAttribute{
-							Description: "The list of encryption algorithms for IKE phase 1.\n" +
-								"  - example: [\"null-md5\", \"aes128gcm\", \"chacha20poly1305\"]",
-							Computed:    true,
-							ElementType: types.StringType,
-						},
+							"dpd_retry_interval": schema.Int32Attribute{
+								Description: "The Dead Peer Detection retry interval in seconds.\n" +
+									"  - example: 60",
+								Computed: true,
+							},
+							"ike_version": schema.Int32Attribute{
+								Description: "The IKE (Internet Key Exchange) protocol version.\n" +
+									"  - example: 2",
+								Computed: true,
+							},
+							"life_time": schema.Int32Attribute{
+								Description: "The lifetime of the IKE phase 1 security association in seconds.\n" +
+									"  - example: 86400",
+								Computed: true,
+							},
+							"peer_gateway_ip": schema.StringAttribute{
+								Description: "The IP address of the peer VPN gateway.\n" +
+									"  - example: 123.0.0.2",
+								Computed: true,
+							},
+							"diffie_hellman_groups": schema.ListAttribute{
+								Description: "The list of Diffie-Hellman groups for IKE phase 1.\n" +
+									"  - example: [30, 31, 32]",
+								Computed:    true,
+								ElementType: types.Int32Type,
+							},
+							"encryptions": schema.ListAttribute{
+								Description: "The list of encryption algorithms for IKE phase 1.\n" +
+									"  - example: [\"null-md5\", \"aes128gcm\", \"chacha20poly1305\"]",
+								Computed:    true,
+								ElementType: types.StringType,
+							},
 						},
 					},
-				common.ToSnakeCase("Phase2"): schema.SingleNestedAttribute{
-					Description: "The IKE phase 2 negotiation settings of the VPN tunnel.",
-					Computed:    true,
-					Attributes: map[string]schema.Attribute{
-						"life_time": schema.Int32Attribute{
-							Description: "The lifetime of the IKE phase 2 security association in seconds.\n" +
-								"  - example: 86400",
-							Computed:    true,
-						},
-						"perfect_forward_secrecy": schema.StringAttribute{
-							Description: "The Perfect Forward Secrecy setting for IKE phase 2.\n" +
-								"  - example: ENABLE",
-							Computed:    true,
-						},
-						"remote_subnets": schema.ListAttribute{
-							Description: "The list of remote subnets for IKE phase 2.\n" +
-								"  - example: [\"10.1.1.0/24\", \"10.1.2.0/24\", \"10.1.3.0/24\"]",
-							Computed:    true,
-							ElementType: types.StringType,
-						},
-						"diffie_hellman_groups": schema.ListAttribute{
-							Description: "The list of Diffie-Hellman groups for IKE phase 2.\n" +
-								"  - example: [30, 31, 32]",
-							Computed:    true,
-							ElementType: types.Int32Type,
-						},
-						"encryptions": schema.ListAttribute{
-							Description: "The list of encryption algorithms for IKE phase 2.\n" +
-								"  - example: [\"null-md5\", \"aes128gcm\", \"chacha20poly1305\"]",
-							Computed:    true,
-							ElementType: types.StringType,
-						},
+					common.ToSnakeCase("Phase2"): schema.SingleNestedAttribute{
+						Description: "The IKE phase 2 negotiation settings of the VPN tunnel.",
+						Computed:    true,
+						Attributes: map[string]schema.Attribute{
+							"life_time": schema.Int32Attribute{
+								Description: "The lifetime of the IKE phase 2 security association in seconds.\n" +
+									"  - example: 86400",
+								Computed: true,
+							},
+							"perfect_forward_secrecy": schema.StringAttribute{
+								Description: "The Perfect Forward Secrecy setting for IKE phase 2.\n" +
+									"  - example: ENABLE",
+								Computed: true,
+							},
+							"remote_subnets": schema.ListAttribute{
+								Description: "The list of remote subnets for IKE phase 2.\n" +
+									"  - example: [\"10.1.1.0/24\", \"10.1.2.0/24\", \"10.1.3.0/24\"]",
+								Computed:    true,
+								ElementType: types.StringType,
+							},
+							"diffie_hellman_groups": schema.ListAttribute{
+								Description: "The list of Diffie-Hellman groups for IKE phase 2.\n" +
+									"  - example: [30, 31, 32]",
+								Computed:    true,
+								ElementType: types.Int32Type,
+							},
+							"encryptions": schema.ListAttribute{
+								Description: "The list of encryption algorithms for IKE phase 2.\n" +
+									"  - example: [\"null-md5\", \"aes128gcm\", \"chacha20poly1305\"]",
+								Computed:    true,
+								ElementType: types.StringType,
+							},
 						},
 					},
 				},
@@ -384,6 +384,7 @@ func (r *vpnVpnTunnelResource) Create(ctx context.Context, req resource.CreateRe
 	vpnTunnel := data.VpnTunnel
 	plan.Id = types.StringValue(vpnTunnel.Id)
 	diags = resp.State.Set(ctx, plan)
+	resp.Diagnostics.Append(diags...)
 
 	err = waitForVpnTunnelStatus(ctx, r.client, vpnTunnel.Id, []string{}, []string{"ACTIVE"})
 	if err != nil {
@@ -657,5 +658,5 @@ func waitForVpnTunnelStatus(ctx context.Context, vpnClient *vpn.Client, id strin
 
 // ImportState imports an existing resource into Terraform state using its ID.
 func (r *vpnVpnTunnelResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-  resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }

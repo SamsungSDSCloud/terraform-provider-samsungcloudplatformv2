@@ -194,8 +194,9 @@ variable "zone" {
   - example: YOUR RESOURCE'S SERVER_GROUP_ID
 - `state` (String) Server state.
   - example: ACTIVE
-  - Available values: ACTIVE, SHUTOFF
+  - Available values: ACTIVE, SHUTOFF, DEALLOCATED
   - Only ACTIVE is allowed when creating a server. To stop a server, create it first and then change this value to SHUTOFF.
+  - DEALLOCATED is only available for GPU Server (product_offering = gpu_server / k8s_gpu_vm), and from DEALLOCATED the state can only be changed back to ACTIVE.
 - `tags` (Map of String) A map of key-value pairs representing tags for the resource.
   - Keys must be a maximum of 128 characters.
   - Values must be a maximum of 256 characters.

@@ -16,33 +16,39 @@ list of resource tag.
 
 ### Optional
 
-- `key` (String) The key of the tag.
-
-Example: `Environment`
-- `resource_identifier` (String) The ID of the resource.
-
-Example: `e4b2c3f8a1d94b6b9f7e8c2d3a4f5b67`
-- `value` (String) The value of the tag.
-
-Example: `Production`
+- `exclude_managed_tag` (Boolean) exclude managed tag of results.  
+  - example : true
+- `key` (String) The key of the tag.  
+  - example : 'Environment'  
+  - maxLength : 128  
+  - minLength : 1  
+  - pattern : '^[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ \+\-\=\.\_:/@]*$'
+- `resource_identifier` (String) The unique identifier of the resource.  
+  - example : '1486t61d84b354fb9135cc467owe1346'
+- `value` (String) The value of the tag.  
+  - example : 'production'  
+  - maxLength : 256  
+  - minLength : 0  
+  - pattern : '^[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ \+\-\=\.\_:/@]*$'
 
 ### Read-Only
 
-- `content` (Attributes List) This is set data of SRNs and tags.
-
-Example: See nested attributes below. (see [below for nested schema](#nestedatt--content))
+- `content` (Attributes List) This is set data of SRNs and tags. (see [below for nested schema](#nestedatt--content))
 
 <a id="nestedatt--content"></a>
 ### Nested Schema for `content`
 
 Read-Only:
 
-- `key` (String) The key of the tag.
-
-Example: `Environment`
-- `srn` (String) The System Resource Name (SRN) of the resource group.
-
-Example: `srn:s::13d97ad943ca452481d624f78391df13:kr-west1::resourcemanager:resource-group/70636f984e564b3c9e54e74a53f9318d`
-- `value` (String) The value of the tag.
-
-Example: `Production`
+- `key` (String) The key of the tag.  
+  - example : 'Environment'  
+  - maxLength : 128  
+  - minLength : 1  
+  - pattern : '^[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ \+\-\=\.\_:/@]*$'
+- `srn` (String) The Samsung Cloud Platform Resource Name (SRN) of the resource group.  
+  - example : 'srn:s::13d97ad943ca452481d624f78391df13:kr-west1::resourcemanager:resource-group/70636f984e564b3c9e54e74a53f9318d'
+- `value` (String) The value of the tag.  
+  - example : 'production'  
+  - maxLength : 256  
+  - minLength : 0  
+  - pattern : '^[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ \+\-\=\.\_:/@]*$'

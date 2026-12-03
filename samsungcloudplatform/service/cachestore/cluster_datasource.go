@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/cachestore"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/cachestore"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -168,6 +168,16 @@ func (d *cachestoreClusterDataSource) Schema(_ context.Context, _ datasource.Sch
 												MarkdownDescription: "Volume type\n  - example: SSD",
 												Computed:            true,
 											},
+											common.ToSnakeCase("MaxIops"): schema.Int32Attribute{
+												Description:         "Maximum IOPS. Null unless volume_type is SSD_Provisioned.\n  - example: 10000",
+												MarkdownDescription: "Maximum IOPS. Null unless volume_type is SSD_Provisioned.\n  - example: 10000",
+												Computed:            true,
+											},
+											common.ToSnakeCase("MaxThroughput"): schema.Int32Attribute{
+												Description:         "Maximum throughput (MB/s). Null unless volume_type is SSD_Provisioned.\n  - example: 500",
+												MarkdownDescription: "Maximum throughput (MB/s). Null unless volume_type is SSD_Provisioned.\n  - example: 500",
+												Computed:            true,
+											},
 										},
 									},
 								},
@@ -194,6 +204,21 @@ func (d *cachestoreClusterDataSource) Schema(_ context.Context, _ datasource.Sch
 											common.ToSnakeCase("PublicIpId"): schema.StringAttribute{
 												Description:         "Public IP ID\n  - example: 90a68b14850741598ecacd0eb190873e",
 												MarkdownDescription: "Public IP ID\n  - example: 90a68b14850741598ecacd0eb190873e",
+												Computed:            true,
+											},
+											common.ToSnakeCase("ZoneName"): schema.StringAttribute{
+												Description:         "Zone name\n  - example: kr-west1-a",
+												MarkdownDescription: "Zone name\n  - example: kr-west1-a",
+												Computed:            true,
+											},
+											common.ToSnakeCase("Zone"): schema.StringAttribute{
+												Description:         "Zone reported by the API. Use zone_name for input.\n  - example: kr-west1-a",
+												MarkdownDescription: "Zone reported by the API. Use zone_name for input.\n  - example: kr-west1-a",
+												Computed:            true,
+											},
+											common.ToSnakeCase("LocalIpAddress"): schema.StringAttribute{
+												Description:         "Local IP address. Not applicable to Cache Store; always null.\n  - example: 192.168.10.10",
+												MarkdownDescription: "Local IP address. Not applicable to Cache Store; always null.\n  - example: 192.168.10.10",
 												Computed:            true,
 											},
 										},
@@ -371,11 +396,13 @@ func (d *cachestoreClusterDataSource) Read(ctx context.Context, req datasource.R
 		var BlockStorage []database.BlockStorageGroup
 		for _, blockStorage := range instanceGroup.BlockStorageGroups {
 			BlockStorage = append(BlockStorage, database.BlockStorageGroup{
-				Id:         types.StringValue(blockStorage.Id),
-				Name:       types.StringValue(blockStorage.Name),
-				RoleType:   types.StringValue(string(blockStorage.RoleType)),
-				SizeGb:     types.Int32Value(blockStorage.SizeGb),
-				VolumeType: types.StringValue(string(blockStorage.VolumeType)),
+				Id:            types.StringValue(blockStorage.Id),
+				Name:          types.StringValue(blockStorage.Name),
+				RoleType:      types.StringValue(string(blockStorage.RoleType)),
+				SizeGb:        types.Int32Value(blockStorage.SizeGb),
+				VolumeType:    types.StringValue(string(blockStorage.VolumeType)),
+				MaxIops:       types.Int32PointerValue(blockStorage.MaxIops.Get()),
+				MaxThroughput: types.Int32PointerValue(blockStorage.MaxThroughput.Get()),
 			})
 		}
 
@@ -386,6 +413,7 @@ func (d *cachestoreClusterDataSource) Read(ctx context.Context, req datasource.R
 				RoleType:         types.StringValue(string(instance.RoleType)),
 				ServiceIpAddress: types.StringPointerValue(instance.ServiceIpAddress.Get()),
 				PublicIpId:       types.StringPointerValue(instance.PublicIpId.Get()),
+				ZoneName:         types.StringPointerValue(instance.Zone.Get()),
 			})
 		}
 
@@ -420,6 +448,7 @@ func (d *cachestoreClusterDataSource) Read(ctx context.Context, req datasource.R
 		AccountId:                 types.StringValue(data.AccountId),
 		AllowableIpAddresses:      allowableIpAddresses,
 		DbaasEngine:               types.StringValue(data.DbaasEngine),
+		DbaasEngineVersionName:    types.StringValue(data.DbaasEngineVersionName),
 		HaEnabled:                 types.BoolPointerValue(data.HaEnabled),
 		Id:                        types.StringValue(data.Id),
 		InitConfigOption:          initConfigOption,
@@ -428,6 +457,7 @@ func (d *cachestoreClusterDataSource) Read(ctx context.Context, req datasource.R
 		MaintenanceOption:         MaintenanceOption,
 		Name:                      types.StringValue(data.Name),
 		NatEnabled:                types.BoolPointerValue(data.NatEnabled),
+		ProductImageType:          types.StringValue(data.ProductImageType),
 		ProductType:               types.StringValue(string(data.ProductType)),
 		RoleType:                  types.StringPointerValue((*string)(data.RoleType.Get())),
 		ServiceState:              types.StringValue(string(data.ServiceState)),

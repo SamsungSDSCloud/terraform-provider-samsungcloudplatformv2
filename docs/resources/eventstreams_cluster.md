@@ -87,12 +87,17 @@ variable "instance_groups" {
     role_type        = string
     server_type_name = string
     block_storage_groups = list(object({
-      role_type   = string
-      volume_type = string
-      size_gb     = number
+      role_type      = string
+      volume_type    = string
+      size_gb        = number
+      max_iops       = optional(number)
+      max_throughput = optional(number)
     }))
     instances = list(object({
-      role_type = string
+      role_type          = string
+      public_ip_id       = optional(string)
+      service_ip_address = optional(string)
+      zone_name          = optional(string)
     }))
   }))
   default = [{
@@ -101,12 +106,17 @@ variable "instance_groups" {
       size_gb     = 104
       volume_type = "SSD"
       }, {
-      role_type   = "DATA"
-      size_gb     = 16
-      volume_type = "SSD"
+      max_iops       = 6000
+      max_throughput = 500
+      role_type      = "DATA"
+      size_gb        = 32
+      volume_type    = "SSD_Provisioned"
     }]
     instances = [{
-      role_type = "ZOOKEEPER_BROKER"
+      public_ip_id       = "ENTER YOUR RESOURCE'S PUBLIC_IP_ID"
+      role_type          = "ZOOKEEPER_BROKER"
+      service_ip_address = "192.170.10.239"
+      zone_name          = "kr-west1-a"
     }]
     role_type        = "ZOOKEEPER_BROKER"
     server_type_name = "ess1v2m8"
@@ -232,16 +242,6 @@ Required:
   - minLength: 8  
   - maxLength: 30  
   - pattern: ^(?=.*[a-zA-Z])(?=.*[`\-[\]~!@#$%^&*()_+={};:,<.>/?])(?=.*[0-9])(?=\S*[^\w\s]).{8,30} ("'제외)
-- `zookeeper_port` (Number) Zookeeper port 
-  - example: 2180
-- `zookeeper_sasl_id` (String) Zookeeper Sasl ID 
-  - minLength: 2  
-  - maxLength: 20  
-  - pattern: ^[a-z]+$
-- `zookeeper_sasl_password` (String) Zookeeper Sasl password 
-  - minLength: 8  
-  - maxLength: 30  
-  - pattern: ^(?=.*[a-zA-Z])(?=.*[`\-[\]~!@#$%^&*()_+={};:,<.>/?])(?=.*[0-9])(?=\S*[^\w\s]).{8,30} ("'제외)
 
 Optional:
 
@@ -250,6 +250,18 @@ Optional:
   - maxLength: 20  
   - pattern: ^[a-z]+$
 - `akhq_password` (String) Akhq password password 
+  - minLength: 8  
+  - maxLength: 30  
+  - pattern: ^(?=.*[a-zA-Z])(?=.*[`\-[\]~!@#$%^&*()_+={};:,<.>/?])(?=.*[0-9])(?=\S*[^\w\s]).{8,30} ("'제외)
+- `zookeeper_port` (Number) Zookeeper port 
+  - range: 1200~65535 
+  - default: 2180 (applied when omitted) 
+  - example: 2180
+- `zookeeper_sasl_id` (String) Zookeeper Sasl ID (required in ZooKeeper mode, i.e. is_combined=true; omit in KRaft mode) 
+  - minLength: 2  
+  - maxLength: 20  
+  - pattern: ^[a-z]+$
+- `zookeeper_sasl_password` (String) Zookeeper Sasl password (required in ZooKeeper mode, i.e. is_combined=true; omit in KRaft mode) 
   - minLength: 8  
   - maxLength: 30  
   - pattern: ^(?=.*[a-zA-Z])(?=.*[`\-[\]~!@#$%^&*()_+={};:,<.>/?])(?=.*[0-9])(?=\S*[^\w\s]).{8,30} ("'제외)
@@ -264,7 +276,7 @@ Required:
 - `instances` (Attributes List) Instances (see [below for nested schema](#nestedatt--instance_groups--instances))
 - `role_type` (String) Role type 
   - example: 'ZOOKEEPER_BROKER' 
-  - pattern: ZOOKEEPER_BROKER (IsCombined=True) / ZOOKEEPER, BROKER (IsCombined=False) / AKHQ (optional)
+  - pattern: ZOOKEEPER_BROKER (IsCombined=True) / ZOOKEEPER, BROKER (IsCombined=False) / CONTROLLER, CONTROLLER_BROKER (KRaft) / AKHQ (optional)
 - `server_type_name` (String) Server type name 
   - example: 'es1v2m4'
 
@@ -288,6 +300,15 @@ Required:
 - `volume_type` (String) Volume type 
   - example: 'SSD'
 
+Optional:
+
+- `max_iops` (Number) Maximum IOPS. Required when volume_type is SSD_Provisioned; cannot be set for other volume types 
+  - range: 5000~20000 
+  - example: 5000
+- `max_throughput` (Number) Maximum throughput (MB/s). Required when volume_type is SSD_Provisioned; cannot be set for other volume types 
+  - range: 250~1000 
+  - example: 250
+
 Read-Only:
 
 - `id` (String) Block storage group ID
@@ -303,7 +324,7 @@ Required:
 
 - `role_type` (String) Role type 
   - example: 'ZOOKEEPER_BROKER' 
-  - pattern: ZOOKEEPER_BROKER / ZOOKEEPER / BROKER / AKHQ
+  - pattern: ZOOKEEPER_BROKER / ZOOKEEPER / BROKER / AKHQ / CONTROLLER / CONTROLLER_BROKER
 
 Optional:
 
@@ -311,9 +332,13 @@ Optional:
   - example: YOUR RESOURCE'S PUBLIC_IP_ID
 - `service_ip_address` (String) User subnet IP address
   - example: 192.168.4.22
+- `zone_name` (String) Zone name. All instances must specify the same zone, or all must omit it 
+  - example: 'kr-west1-a'
 
 Read-Only:
 
+- `local_ip_address` (String) Local IP address
+  - example: 10.0.0.1
 - `name` (String) Instance name
   - example: test001
 

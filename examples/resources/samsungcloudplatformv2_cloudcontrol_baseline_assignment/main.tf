@@ -17,7 +17,6 @@ resource "samsungcloudplatformv2_cloudcontrol_baseline_assignment" "account" {
   assignment_id      = "e15ed1e264d447e9b6c61c03c1499091"
   landing_zone_id    = "aebc7c53544748fcbfbf5f2904c307e9"
   resource_type      = "ACCOUNT"
-  agree_yn           = "Y"
   parent_unit_id     = "ou-fc8c29a138d78e24bf1fa86812fc8b"
   sso_user_name      = "testuser"
   sso_user_real_name = "test user"

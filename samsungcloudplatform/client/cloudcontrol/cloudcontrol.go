@@ -3,8 +3,8 @@ package cloudcontrol
 import (
 	"context"
 
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	cloudcontrol "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/cloudcontrol/1.2"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	cloudcontrol "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/cloudcontrol/1.2"
 )
 
 type Client struct {

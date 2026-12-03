@@ -78,6 +78,12 @@ type LinkedResource struct {
 	Type types.String `tfsdk:"type"`
 }
 
+// DeletionProtectedNodepool represents a nodepool with deletion protection enabled (v1.7).
+type DeletionProtectedNodepool struct {
+	Id   types.String `tfsdk:"id"`
+	Name types.String `tfsdk:"name"`
+}
+
 //------------ Cluster NFS Volume -------------------//
 
 type ClusterNfsVolumeResource struct {
@@ -85,6 +91,14 @@ type ClusterNfsVolumeResource struct {
 	ClusterId   types.String `tfsdk:"cluster_id"`
 	NfsVolumeId types.String `tfsdk:"nfs_volume_id"`
 	Cluster     types.Object `tfsdk:"cluster"`
+}
+
+//------------ Nodepool Security Groups -------------------//
+
+type NodepoolSecurityGroupsResource struct {
+	Id               types.String `tfsdk:"id"`
+	NodepoolId       types.String `tfsdk:"nodepool_id"`
+	SecurityGroupIds types.List   `tfsdk:"security_group_ids"`
 }
 
 type ClusterNfsVolumeDataSource struct {
@@ -102,5 +116,38 @@ func (m NfsVolume) AttributeTypes() map[string]attr.Type {
 	return map[string]attr.Type{
 		"id":   types.StringType,
 		"name": types.StringType,
+	}
+}
+
+//------------ Pods (v1.7) -------------------//
+
+// Pod represents a pod summary returned by ListNamespacedPods (v1.7).
+type Pod struct {
+	Age             types.String `tfsdk:"age"`
+	ClusterId       types.String `tfsdk:"cluster_id"`
+	ContainerStatus types.String `tfsdk:"container_status"`
+	CreatedAt       types.String `tfsdk:"created_at"`
+	Name            types.String `tfsdk:"name"`
+	NamespaceName   types.String `tfsdk:"namespace_name"`
+	NodeName        types.String `tfsdk:"node_name"`
+	PodIp           types.String `tfsdk:"pod_ip"`
+	PodStatus       types.String `tfsdk:"pod_status"`
+	Restarts        types.String `tfsdk:"restarts"`
+	Uid             types.String `tfsdk:"uid"`
+}
+
+func (m Pod) AttributeTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"age":              types.StringType,
+		"cluster_id":       types.StringType,
+		"container_status": types.StringType,
+		"created_at":       types.StringType,
+		"name":             types.StringType,
+		"namespace_name":   types.StringType,
+		"node_name":        types.StringType,
+		"pod_ip":           types.StringType,
+		"pod_status":       types.StringType,
+		"restarts":         types.StringType,
+		"uid":              types.StringType,
 	}
 }

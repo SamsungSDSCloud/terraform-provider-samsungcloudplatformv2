@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/postgresql"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/postgresql"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -203,6 +203,16 @@ func (d *postgresqlClusterDataSource) Schema(_ context.Context, _ datasource.Sch
 												MarkdownDescription: "Volume type\n  - example: SSD",
 												Computed:            true,
 											},
+											common.ToSnakeCase("MaxIops"): schema.Int32Attribute{
+												Description:         "Max iops\n  - example: 5000",
+												MarkdownDescription: "Max iops\n  - example: 5000",
+												Computed:            true,
+											},
+											common.ToSnakeCase("MaxThroughput"): schema.Int32Attribute{
+												Description:         "Max througput\n  - example: 250",
+												MarkdownDescription: "Max througput\n  - example: 250",
+												Computed:            true,
+											},
 										},
 									},
 								},
@@ -229,6 +239,16 @@ func (d *postgresqlClusterDataSource) Schema(_ context.Context, _ datasource.Sch
 											common.ToSnakeCase("PublicIpId"): schema.StringAttribute{
 												Description:         "Public IP ID\n  - example: 90a68b14850741598ecacd0eb190873e",
 												MarkdownDescription: "Public IP ID\n  - example: 90a68b14850741598ecacd0eb190873e",
+												Computed:            true,
+											},
+											common.ToSnakeCase("ZoneName"): schema.StringAttribute{
+												Description:         "Zone name\n  - example: kr-west-1a",
+												MarkdownDescription: "Zone name\n  - example: kr-west-1a",
+												Computed:            true,
+											},
+											common.ToSnakeCase("LocalIpAddress"): schema.StringAttribute{
+												Description:         "LocalIpAddress\n  - example: 192.168.10.10",
+												MarkdownDescription: "LocalIpAddress\n  - example: 192.168.10.10",
 												Computed:            true,
 											},
 										},
@@ -312,6 +332,11 @@ func (d *postgresqlClusterDataSource) Schema(_ context.Context, _ datasource.Sch
 					common.ToSnakeCase("SubnetId"): schema.StringAttribute{
 						Description:         "Subnet ID\n  - example: 0c6d633730a9470c9cb3c66be1bc9249",
 						MarkdownDescription: "Subnet ID\n  - example: 0c6d633730a9470c9cb3c66be1bc9249",
+						Computed:            true,
+					},
+					common.ToSnakeCase("LocalSubnetId"): schema.StringAttribute{
+						Description:         "Local subnet ID for the heartbeat network\n  - example: 0c6d633730a9470c9cb3c66be1bc9249",
+						MarkdownDescription: "Local subnet ID for the heartbeat network\n  - example: 0c6d633730a9470c9cb3c66be1bc9249",
 						Computed:            true,
 					},
 					common.ToSnakeCase("Timezone"): schema.StringAttribute{
@@ -437,11 +462,13 @@ func (d *postgresqlClusterDataSource) Read(ctx context.Context, req datasource.R
 		var BlockStorage []database.BlockStorageGroup
 		for _, blockStorage := range instanceGroup.BlockStorageGroups {
 			BlockStorage = append(BlockStorage, database.BlockStorageGroup{
-				Id:         types.StringValue(blockStorage.Id),
-				Name:       types.StringValue(blockStorage.Name),
-				RoleType:   types.StringValue(string(blockStorage.RoleType)),
-				SizeGb:     types.Int32Value(blockStorage.SizeGb),
-				VolumeType: types.StringValue(string(blockStorage.VolumeType)),
+				Id:            types.StringValue(blockStorage.Id),
+				Name:          types.StringValue(blockStorage.Name),
+				RoleType:      types.StringValue(string(blockStorage.RoleType)),
+				SizeGb:        types.Int32Value(blockStorage.SizeGb),
+				VolumeType:    types.StringValue(string(blockStorage.VolumeType)),
+				MaxIops:       types.Int32PointerValue(blockStorage.MaxIops.Get()),
+				MaxThroughput: types.Int32PointerValue(blockStorage.MaxThroughput.Get()),
 			})
 		}
 
@@ -452,6 +479,8 @@ func (d *postgresqlClusterDataSource) Read(ctx context.Context, req datasource.R
 				RoleType:         types.StringValue(string(instance.RoleType)),
 				ServiceIpAddress: types.StringPointerValue(instance.ServiceIpAddress.Get()),
 				PublicIpId:       types.StringPointerValue(instance.PublicIpId.Get()),
+				ZoneName:         types.StringPointerValue(instance.Zone.Get()),
+				LocalIpAddress:   types.StringPointerValue(instance.LocalIpAddress.Get()),
 			})
 		}
 
@@ -494,6 +523,7 @@ func (d *postgresqlClusterDataSource) Read(ctx context.Context, req datasource.R
 		AccountId:                 types.StringValue(data.AccountId),
 		AllowableIpAddresses:      allowableIpAddresses,
 		DbaasEngine:               types.StringValue(data.DbaasEngine),
+		DbaasEngineVersionName:    types.StringValue(data.DbaasEngineVersionName),
 		NatEnabled:                types.BoolPointerValue(data.NatEnabled),
 		HaEnabled:                 types.BoolPointerValue(data.HaEnabled),
 		Id:                        types.StringValue(data.Id),
@@ -504,13 +534,16 @@ func (d *postgresqlClusterDataSource) Read(ctx context.Context, req datasource.R
 		MaintenanceOption:         MaintenanceOption,
 		Name:                      types.StringValue(data.Name),
 		OriginClusterId:           types.StringPointerValue(data.OriginClusterId.Get()),
+		ProductImageType:          types.StringValue(data.ProductImageType),
 		ProductType:               types.StringValue(string(data.ProductType)),
 		Replicas:                  replicas,
 		RoleType:                  types.StringPointerValue((*string)(data.RoleType.Get())),
 		ServiceState:              types.StringValue(string(data.ServiceState)),
 		SoftwareVersion:           types.StringValue(data.SoftwareVersion),
 		SubnetId:                  types.StringValue(data.SubnetId),
+		LocalSubnetId:             types.StringPointerValue(data.LocalSubnetId),
 		Timezone:                  types.StringValue(data.Timezone),
+		VipPublicIpAddress:        types.StringPointerValue(data.VipPublicIpAddress.Get()),
 		VipPublicIpId:             types.StringPointerValue(data.VipPublicIpId.Get()),
 		VirtualIpAddress:          types.StringPointerValue(data.VirtualIpAddress.Get()),
 		CreatedAt:                 types.StringValue(data.CreatedAt.Format(time.RFC3339)),

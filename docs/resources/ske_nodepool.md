@@ -41,6 +41,7 @@ resource "samsungcloudplatformv2_ske_nodepool" "nodepool" {
   preferred_ips = var.preferred_ips
   subnet_id = var.subnet_id
   zone = var.zone
+  deletion_protection_enabled = var.deletion_protection_enabled
 }
 
 
@@ -61,7 +62,7 @@ variable "cluster_id" {
 
 variable "desired_node_count" {
   type    = number
-  default = 2
+  default = 1
 }
 
 variable "image_os" {
@@ -71,7 +72,7 @@ variable "image_os" {
 
 variable "image_os_version" {
   type    = string
-  default = "22.04"
+  default = "24.04"
 }
 
 variable "is_auto_recovery" {
@@ -86,12 +87,12 @@ variable "is_auto_scale" {
 
 variable "keypair_name" {
   type    = string
-  default = "gook"
+  default = "terraform_test_keypair"
 }
 
 variable "kubernetes_version" {
   type    = string
-  default = "v1.33.5"
+  default = "v1.35.5"
 }
 
 variable "max_node_count" {
@@ -178,7 +179,7 @@ variable "linked_resources" {
   }))
   default = [{
     id   = "ENTER YOUR RESOURCE'S ID"
-    name = "ssdtest_l_9r76"
+    name = "vulinh_file_storage_u6cua7"
     type = "fs"
   }]
 }
@@ -211,6 +212,11 @@ variable "subnet_id" {
 variable "zone" {
   type    = string
   default = "kr-west1-a"
+}
+
+variable "deletion_protection_enabled" {
+  type    = bool
+  default = false
 }
 ```
 
@@ -259,6 +265,8 @@ variable "zone" {
   - example: {max_pods: 110, image_gc_high_threshold: 85, image_gc_low_threshold: 80, container_log_max_size: 10, container_log_max_files: 5, pod_max_pids: 4096, allowed_unsafe_sysctls: 'kernel.msg*'} (see [below for nested schema](#nestedatt--advanced_settings))
 - `custom_image_id` (String) Custom Image ID
   - example: YOUR RESOURCE'S CUSTOM_IMAGE_ID
+- `deletion_protection_enabled` (Boolean) Node Pool Deletion Protection Enabled
+  - example: true
 - `desired_node_count` (Number) Desired node count (is_auto_scale = false)
   - example: 2
 - `labels` (Attributes List) Node Pool Labels
@@ -404,6 +412,8 @@ Read-Only:
   - example: YOUR RESOURCE'S CREATED_BY
 - `current_node_count` (Number) Current Node Count
   - example: 1
+- `deletion_protection_enabled` (Boolean) Node Pool Deletion Protection Enabled
+  - example: true
 - `desired_node_count` (Number) Desired Node Count
   - example: 2
 - `id` (String) Nodepool ID

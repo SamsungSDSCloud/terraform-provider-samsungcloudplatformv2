@@ -3,11 +3,11 @@ package eventstreams
 import (
 	"context"
 
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	eventstreams "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/eventstreams/1.2"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	eventstreams "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/eventstreams/1.3"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
 )
 
 type Client struct {
@@ -83,48 +83,51 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 	// InitConfigOption
 	var initConfigOption = request.InitConfigOption
 
-	var convertedInitConfigOption = eventstreams.EventStreamsInitConfigOptionRequest{
+	var convertedInitConfigOption = eventstreams.EventStreamsInitConfigOptionRequestV1Dot3{
 		AkhqId:                *eventstreams.NewNullableString(initConfigOption.AkhqId.ValueStringPointer()),
 		AkhqPassword:          *eventstreams.NewNullableString(initConfigOption.AkhqPassword.ValueStringPointer()),
 		BrokerPort:            initConfigOption.BrokerPort.ValueInt32Pointer(),
 		BrokerSaslId:          initConfigOption.BrokerSaslId.ValueString(),
 		BrokerSaslPassword:    initConfigOption.BrokerSaslPassword.ValueString(),
-		ZookeeperPort:         initConfigOption.ZookeeperPort.ValueInt32Pointer(),
-		ZookeeperSaslId:       initConfigOption.ZookeeperSaslId.ValueString(),
-		ZookeeperSaslPassword: initConfigOption.ZookeeperSaslPassword.ValueString(),
+		ZookeeperPort:         *eventstreams.NewNullableInt32(initConfigOption.ZookeeperPort.ValueInt32Pointer()),
+		ZookeeperSaslId:       *eventstreams.NewNullableString(initConfigOption.ZookeeperSaslId.ValueStringPointer()),
+		ZookeeperSaslPassword: *eventstreams.NewNullableString(initConfigOption.ZookeeperSaslPassword.ValueStringPointer()),
 	}
 
 	// InstanceGroups
-	var convertedInstanceGroups []eventstreams.EventStreamsInstanceGroupRequest
+	var convertedInstanceGroups []eventstreams.EventStreamsInstanceGroupRequestV1Dot3
 	var igVals []database.InstanceGroup
 	request.InstanceGroups.ElementsAs(context.Background(), &igVals, false)
 	for _, instanceGroup := range igVals {
-		var convertedBlockStorage []eventstreams.EventStreamsBlockStorageGroupRequest
+		var convertedBlockStorage []eventstreams.EventStreamsBlockStorageGroupRequestWithQos
 		var bsVals []database.BlockStorageGroup
 		instanceGroup.BlockStorageGroups.ElementsAs(context.Background(), &bsVals, false)
 		for _, blockStorage := range bsVals {
-			convertedBlockStorage = append(convertedBlockStorage, eventstreams.EventStreamsBlockStorageGroupRequest{
-				RoleType:   eventstreams.OsDataBlockStorageGroupRoleType(blockStorage.RoleType.ValueString()),
-				SizeGb:     blockStorage.SizeGb.ValueInt32(),
-				VolumeType: eventstreams.VolumeType(blockStorage.VolumeType.ValueString()).Ptr(),
+			convertedBlockStorage = append(convertedBlockStorage, eventstreams.EventStreamsBlockStorageGroupRequestWithQos{
+				RoleType:      eventstreams.OsDataBlockStorageGroupRoleType(blockStorage.RoleType.ValueString()),
+				SizeGb:        blockStorage.SizeGb.ValueInt32(),
+				VolumeType:    eventstreams.VolumeType(blockStorage.VolumeType.ValueString()).Ptr(),
+				MaxIops:       *eventstreams.NewNullableInt32(blockStorage.MaxIops.ValueInt32Pointer()),
+				MaxThroughput: *eventstreams.NewNullableInt32(blockStorage.MaxThroughput.ValueInt32Pointer()),
 			})
 		}
 
-		var convertedInstance []eventstreams.EventStreamsInstanceRequest
+		var convertedInstance []eventstreams.EventStreamsInstanceRequestV1Dot3
 		var instVals []database.Instance
 		instanceGroup.Instances.ElementsAs(context.Background(), &instVals, false)
 		for _, instance := range instVals {
-			convertedInstance = append(convertedInstance, eventstreams.EventStreamsInstanceRequest{
-				RoleType:         eventstreams.EventStreamsInstanceRoleType(instance.RoleType.ValueString()),
+			convertedInstance = append(convertedInstance, eventstreams.EventStreamsInstanceRequestV1Dot3{
+				RoleType:         eventstreams.EventStreamsInstanceRoleTypeV1Dot3(instance.RoleType.ValueString()),
 				ServiceIpAddress: *eventstreams.NewNullableString(instance.ServiceIpAddress.ValueStringPointer()),
 				PublicIpId:       *eventstreams.NewNullableString(instance.PublicIpId.ValueStringPointer()),
+				ZoneName:         *eventstreams.NewNullableString(instance.ZoneName.ValueStringPointer()),
 			})
 		}
 
-		convertedInstanceGroups = append(convertedInstanceGroups, eventstreams.EventStreamsInstanceGroupRequest{
+		convertedInstanceGroups = append(convertedInstanceGroups, eventstreams.EventStreamsInstanceGroupRequestV1Dot3{
 			BlockStorageGroups: convertedBlockStorage,
 			Instances:          convertedInstance,
-			RoleType:           eventstreams.EventStreamsInstanceGroupRoleType(instanceGroup.RoleType.ValueString()),
+			RoleType:           eventstreams.EventStreamsInstanceGroupRoleTypeV1Dot3(instanceGroup.RoleType.ValueString()),
 			ServerTypeName:     instanceGroup.ServerTypeName.ValueString(),
 		})
 	}
@@ -154,7 +157,7 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 		TagsObject = append(TagsObject, tagObject)
 	}
 
-	req = req.EventStreamsClusterCreateRequestV1Dot1(eventstreams.EventStreamsClusterCreateRequestV1Dot1{
+	req = req.EventStreamsClusterCreateRequestV1Dot3(eventstreams.EventStreamsClusterCreateRequestV1Dot3{
 		AkhqEnabled:               request.AkhqEnabled.ValueBoolPointer(),
 		AllowableIpAddresses:      allowableIpAddresses,
 		DbaasEngineVersionId:      request.DbaasEngineVersionId.ValueString(),
@@ -179,7 +182,7 @@ func (client *Client) CheckMaintenanceOption(maintenanceOption *MaintenanceOptio
 	return !maintenanceOption.UseMaintenanceOption.ValueBool() || (maintenanceOption.StartingDayOfWeek.IsNull() && maintenanceOption.StartingTime.IsNull() && maintenanceOption.PeriodHour.IsNull())
 }
 
-func (client *Client) GetCluster(ctx context.Context, clusterId string) (*eventstreams.EventStreamsClusterDetailResponseV1Dot1, int, error) {
+func (client *Client) GetCluster(ctx context.Context, clusterId string) (*eventstreams.EventStreamsClusterDetailResponseV1Dot3, int, error) {
 	req := client.sdkClient.EventstreamsV1EventStreamsClustersApiAPI.EventstreamsShowCluster(ctx, clusterId)
 	resp, httpResponse, err := req.Execute()
 	if httpResponse == nil {
@@ -226,10 +229,14 @@ func (client *Client) SetServerType(ctx context.Context, instanceGroupId string,
 	return err
 }
 
-func (client *Client) SetBlockStorageSize(ctx context.Context, blockStorageGroupId string, sizeGb int32) error {
+func (client *Client) SetBlockStorageSize(ctx context.Context, blockStorageGroupId string, sizeGb int32, maxIops *int32, maxThroughput *int32) error {
 	req := client.sdkClient.EventstreamsV1EventStreamsInstancesApiAPI.EventstreamsSetBlockStorageSize(ctx, blockStorageGroupId)
-	reqState := &eventstreams.ResizeBlockStorageGroupRequest{SizeGb: sizeGb}
-	req = req.ResizeBlockStorageGroupRequest(*reqState)
+	reqState := &eventstreams.EventStreamsResizeBlockStorageGroupRequestV1Dot3{
+		SizeGb:        sizeGb,
+		MaxIops:       *eventstreams.NewNullableInt32(maxIops),
+		MaxThroughput: *eventstreams.NewNullableInt32(maxThroughput),
+	}
+	req = req.EventStreamsResizeBlockStorageGroupRequestV1Dot3(*reqState)
 	_, _, err := req.Execute()
 	return err
 }
@@ -245,7 +252,7 @@ func (client *Client) AddInstances(ctx context.Context, clusterId string, instan
 	return err
 }
 
-func MapInstanceGroupResponses(sdkResp []eventstreams.InstanceGroupResponse) []database.InstanceGroupResponse {
+func MapInstanceGroupResponses(sdkResp []eventstreams.InstanceGroupResponseWithZone) []database.InstanceGroupResponse {
 	if sdkResp == nil {
 		return nil
 	}
@@ -255,22 +262,27 @@ func MapInstanceGroupResponses(sdkResp []eventstreams.InstanceGroupResponse) []d
 		bsGroups := make([]database.BlockStorageGroupResponse, len(ig.BlockStorageGroups))
 		for j, bs := range ig.BlockStorageGroups {
 			bsGroups[j] = database.BlockStorageGroupResponse{
-				Id:         bs.Id,
-				Name:       bs.Name,
-				RoleType:   string(bs.RoleType),
-				SizeGb:     bs.SizeGb,
-				VolumeType: string(bs.VolumeType),
+				Id:            bs.Id,
+				Name:          bs.Name,
+				RoleType:      string(bs.RoleType),
+				SizeGb:        bs.SizeGb,
+				VolumeType:    string(bs.VolumeType),
+				MaxIops:       bs.GetMaxIops(),
+				MaxThroughput: bs.GetMaxThroughput(),
 			}
 		}
 
 		instances := make([]database.InstanceResponse, len(ig.Instances))
 		for j, it := range ig.Instances {
-			var pubIP, serviceIP string
+			var pubIP, serviceIP, zone string
 			if it.ServiceIpAddress.Get() != nil {
 				serviceIP = *it.ServiceIpAddress.Get()
 			}
 			if it.PublicIpId.Get() != nil {
 				pubIP = *it.PublicIpId.Get()
+			}
+			if it.Zone.Get() != nil {
+				zone = *it.Zone.Get()
 			}
 
 			instances[j] = database.InstanceResponse{
@@ -278,6 +290,7 @@ func MapInstanceGroupResponses(sdkResp []eventstreams.InstanceGroupResponse) []d
 				PublicIpId:       pubIP,
 				RoleType:         string(it.RoleType),
 				ServiceIpAddress: serviceIP,
+				ZoneName:         zone,
 			}
 		}
 
@@ -299,4 +312,28 @@ func (client *Client) GetInstance(ctx context.Context, clusterId string, instanc
 	req := client.sdkClient.EventstreamsV1EventStreamsInstancesApiAPI.EventstreamsShowInstance(ctx, clusterId, instanceName)
 	resp, _, err := req.Execute()
 	return resp, err
+}
+
+// SetMaintenance sets or updates the weekly maintenance window. startHour and
+// startMinute are the HH and mm of the HHMM start time.
+func (client *Client) SetMaintenance(ctx context.Context, clusterId string, startDayOfWeek string, startHour string, startMinute string, termHour string) error {
+	day, err := eventstreams.NewDayOfWeekFromValue(startDayOfWeek)
+	if err != nil {
+		return err
+	}
+	req := client.sdkClient.EventstreamsV1EventStreamsMaintenanceApiAPI.EventstreamsSetMaintenance(ctx, clusterId)
+	req = req.MaintenanceRequest(eventstreams.MaintenanceRequest{
+		StartDayOfWeek: *day,
+		StartTime:      startHour,
+		StartMinute:    startMinute,
+		TermHour:       termHour,
+	})
+	_, _, err = req.Execute()
+	return err
+}
+
+// UnsetMaintenance removes the weekly maintenance window.
+func (client *Client) UnsetMaintenance(ctx context.Context, clusterId string) error {
+	_, _, err := client.sdkClient.EventstreamsV1EventStreamsMaintenanceApiAPI.EventstreamsUnsetMaintenance(ctx, clusterId).Execute()
+	return err
 }

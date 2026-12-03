@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/smp"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/smp"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -63,8 +63,8 @@ func (r *smpWorkspaceResource) Schema(_ context.Context, _ resource.SchemaReques
 					boolplanmodifier.UseStateForUnknown(),
 				},
 			},
-			"private_acl_resources": schema.ListNestedAttribute{
-				Description: "List of private ACL resources.",
+			"private_acl_resources": schema.SetNestedAttribute{
+				Description: "Set of private ACL resources.",
 				Optional:    true,
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
@@ -83,21 +83,42 @@ func (r *smpWorkspaceResource) Schema(_ context.Context, _ resource.SchemaReques
 					},
 				},
 			},
+			"public_acl_enabled": schema.BoolAttribute{
+				Description: "Enable public ACL access.",
+				Optional:    true,
+				Computed:    true,
+				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"public_ips": schema.ListAttribute{
+				Description: "List of public ACL IP addresses or CIDR blocks.",
+				Optional:    true,
+				ElementType: types.StringType,
+			},
+			"public_endpoint_enabled": schema.BoolAttribute{
+				Description: "Enable public Prometheus endpoint.",
+				Optional:    true,
+				Computed:    true,
+				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
+				},
+			},
 			"workspace": schema.SingleNestedAttribute{
 				Description: "Workspace details.",
 				Computed:    true,
 				Attributes: map[string]schema.Attribute{
-					"id":                         schema.StringAttribute{Computed: true},
-					"name":                       schema.StringAttribute{Computed: true},
-					"state":                      schema.StringAttribute{Computed: true},
-					"account_id":                 schema.StringAttribute{Computed: true},
-					"created_at":                 schema.StringAttribute{Computed: true},
-					"created_by":                 schema.StringAttribute{Computed: true},
-					"modified_at":                schema.StringAttribute{Computed: true},
-					"modified_by":                schema.StringAttribute{Computed: true},
-					"private_acl_enabled":        schema.BoolAttribute{Computed: true},
-					"private_acl_resources": schema.ListNestedAttribute{
-						Computed:     true,
+					"id":                  schema.StringAttribute{Computed: true},
+					"name":                schema.StringAttribute{Computed: true},
+					"state":               schema.StringAttribute{Computed: true},
+					"account_id":          schema.StringAttribute{Computed: true},
+					"created_at":          schema.StringAttribute{Computed: true},
+					"created_by":          schema.StringAttribute{Computed: true},
+					"modified_at":         schema.StringAttribute{Computed: true},
+					"modified_by":         schema.StringAttribute{Computed: true},
+					"private_acl_enabled": schema.BoolAttribute{Computed: true},
+					"private_acl_resources": schema.SetNestedAttribute{
+						Computed: true,
 						NestedObject: schema.NestedAttributeObject{
 							Attributes: map[string]schema.Attribute{
 								"resource_id":   schema.StringAttribute{Computed: true},
@@ -106,7 +127,15 @@ func (r *smpWorkspaceResource) Schema(_ context.Context, _ resource.SchemaReques
 							},
 						},
 					},
+					"public_acl_enabled": schema.BoolAttribute{Computed: true},
+					"public_acl_state":   schema.StringAttribute{Computed: true},
+					"public_ips": schema.ListAttribute{
+						Computed:    true,
+						ElementType: types.StringType,
+					},
+					"public_endpoint_enabled":     schema.BoolAttribute{Computed: true},
 					"private_prometheus_endpoint": schema.StringAttribute{Computed: true},
+					"public_prometheus_endpoint":  schema.StringAttribute{Computed: true},
 				},
 			},
 			"workspace_id": schema.StringAttribute{
@@ -164,7 +193,15 @@ func (r *smpWorkspaceResource) ModifyPlan(ctx context.Context, req resource.Modi
 	// Only mark mutable fields as unknown when the input actually changes
 	changed := !plan.Name.Equal(state.Name) ||
 		!plan.PrivateAclEnabled.Equal(state.PrivateAclEnabled) ||
-		!plan.PrivateAclResources.Equal(state.PrivateAclResources)
+		!plan.PrivateAclResources.Equal(state.PrivateAclResources) ||
+		!plan.PublicAclEnabled.Equal(state.PublicAclEnabled) ||
+		!plan.PublicIps.Equal(state.PublicIps) ||
+		!plan.PublicEndpointEnabled.Equal(state.PublicEndpointEnabled)
+
+	// Public ACL firewall rules are applied asynchronously, so the state
+	// transitions (CREATING -> ACTIVE / ERROR) only after the update.
+	publicAclChanged := !plan.PublicAclEnabled.Equal(state.PublicAclEnabled) ||
+		!plan.PublicIps.Equal(state.PublicIps)
 
 	modelWs := smp.Workspace{
 		Id:                        stateWs.Id,
@@ -175,16 +212,26 @@ func (r *smpWorkspaceResource) ModifyPlan(ctx context.Context, req resource.Modi
 		CreatedBy:                 stateWs.CreatedBy,
 		PrivateAclEnabled:         plan.PrivateAclEnabled,
 		PrivateAclResources:       plan.PrivateAclResources,
+		PublicAclEnabled:          plan.PublicAclEnabled,
+		PublicAclState:            stateWs.PublicAclState,
+		PublicIps:                 plan.PublicIps,
+		PublicEndpointEnabled:     plan.PublicEndpointEnabled,
 		PrivatePrometheusEndpoint: stateWs.PrivatePrometheusEndpoint,
+		PublicPrometheusEndpoint:  stateWs.PublicPrometheusEndpoint,
 	}
 
 	if changed {
 		modelWs.ModifiedAt = types.StringUnknown()
 		modelWs.ModifiedBy = types.StringUnknown()
 		modelWs.PrivatePrometheusEndpoint = types.StringUnknown()
+		modelWs.PublicPrometheusEndpoint = types.StringUnknown()
 	} else {
 		modelWs.ModifiedAt = stateWs.ModifiedAt
 		modelWs.ModifiedBy = stateWs.ModifiedBy
+	}
+
+	if publicAclChanged {
+		modelWs.PublicAclState = types.StringUnknown()
 	}
 
 	mergedObj, diags := types.ObjectValueFrom(ctx, modelWs.AttributeTypes(), modelWs)
@@ -246,14 +293,26 @@ func (r *smpWorkspaceResource) Create(ctx context.Context, req resource.CreateRe
 			"modified_at":                 nullableTimeTypes(workspace.GetModifiedAtOk()),
 			"modified_by":                 nullableStringTypes(workspace.GetModifiedByOk()),
 			"private_acl_enabled":         nullableBoolTypes(workspace.GetPrivateAclEnabledOk()),
-			"private_acl_resources":       privateAclResourcesToList(ctx, workspace.GetPrivateAclResources(), &resp.Diagnostics),
+			"private_acl_resources":       privateAclResourcesToSet(ctx, workspace.GetPrivateAclResources(), &resp.Diagnostics),
+			"public_acl_enabled":          nullableBoolTypes(workspace.GetPublicAclEnabledOk()),
+			"public_acl_state":            nullableStringTypes(workspace.GetPublicAclStateOk()),
+			"public_ips":                  publicIpsToList(ctx, workspace.GetPublicIps(), &resp.Diagnostics),
+			"public_endpoint_enabled":     nullableBoolTypes(workspace.GetPublicEndpointEnabledOk()),
 			"private_prometheus_endpoint": nullableStringTypes(workspace.GetPrivatePrometheusEndpointOk()),
+			"public_prometheus_endpoint":  nullableStringTypes(workspace.GetPublicPrometheusEndpointOk()),
 		},
 	)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
+
+	// Resolve Optional+Computed attributes that are unknown in the plan (not set
+	// in config on create) so the resulting state is fully known.
+	publicAclEnabled, publicAclEnabledOk := workspace.GetPublicAclEnabledOk()
+	plan.PublicAclEnabled = resolveOptionalBool(plan.PublicAclEnabled, publicAclEnabled, publicAclEnabledOk)
+	publicEndpointEnabled, publicEndpointEnabledOk := workspace.GetPublicEndpointEnabledOk()
+	plan.PublicEndpointEnabled = resolveOptionalBool(plan.PublicEndpointEnabled, publicEndpointEnabled, publicEndpointEnabledOk)
 
 	plan.WorkspaceId = types.StringValue(workspace.GetId())
 	plan.Workspace = workspaceObj
@@ -300,8 +359,13 @@ func (r *smpWorkspaceResource) Read(ctx context.Context, req resource.ReadReques
 			"modified_at":                 nullableTimeTypes(workspace.GetModifiedAtOk()),
 			"modified_by":                 nullableStringTypes(workspace.GetModifiedByOk()),
 			"private_acl_enabled":         nullableBoolTypes(workspace.GetPrivateAclEnabledOk()),
-			"private_acl_resources":       privateAclResourcesToList(ctx, workspace.GetPrivateAclResources(), &resp.Diagnostics),
+			"private_acl_resources":       privateAclResourcesToSet(ctx, workspace.GetPrivateAclResources(), &resp.Diagnostics),
+			"public_acl_enabled":          nullableBoolTypes(workspace.GetPublicAclEnabledOk()),
+			"public_acl_state":            nullableStringTypes(workspace.GetPublicAclStateOk()),
+			"public_ips":                  publicIpsToList(ctx, workspace.GetPublicIps(), &resp.Diagnostics),
+			"public_endpoint_enabled":     nullableBoolTypes(workspace.GetPublicEndpointEnabledOk()),
 			"private_prometheus_endpoint": nullableStringTypes(workspace.GetPrivatePrometheusEndpointOk()),
+			"public_prometheus_endpoint":  nullableStringTypes(workspace.GetPublicPrometheusEndpointOk()),
 		},
 	)
 	resp.Diagnostics.Append(diags...)
@@ -348,6 +412,33 @@ func (r *smpWorkspaceResource) Update(ctx context.Context, req resource.UpdateRe
 		}
 	}
 
+	// Update public endpoint enabled before public ACL
+	if !plan.PublicEndpointEnabled.IsNull() && !plan.PublicEndpointEnabled.IsUnknown() {
+		_, err := r.client.SetWorkspacePublicEndpointEnabled(ctx, plan.WorkspaceId.ValueString(), smp.PublicEndpointEnabledSetRequest{
+			PublicEndpointEnabled: plan.PublicEndpointEnabled,
+		})
+		if err != nil {
+			detail := client.GetDetailFromError(err)
+			resp.Diagnostics.AddError("Unable to update public endpoint enabled",
+				fmt.Sprintf("Error updating public endpoint enabled: %s, Detail: %s", err.Error(), detail))
+			return
+		}
+	}
+
+	// Update public ACL if it changed
+	if !plan.PublicAclEnabled.IsNull() && !plan.PublicAclEnabled.IsUnknown() {
+		_, err := r.client.SetWorkspacePublicAcl(ctx, plan.WorkspaceId.ValueString(), smp.PublicAclSetRequest{
+			PublicAclEnabled: plan.PublicAclEnabled,
+			PublicIps:        plan.PublicIps,
+		})
+		if err != nil {
+			detail := client.GetDetailFromError(err)
+			resp.Diagnostics.AddError("Unable to update public ACL",
+				fmt.Sprintf("Error updating public ACL: %s, Detail: %s", err.Error(), detail))
+			return
+		}
+	}
+
 	result, err := r.client.GetWorkspace(ctx, plan.WorkspaceId.ValueString())
 	if err != nil {
 		detail := client.GetDetailFromError(err)
@@ -372,14 +463,25 @@ func (r *smpWorkspaceResource) Update(ctx context.Context, req resource.UpdateRe
 			"modified_at":                 nullableTimeTypes(workspace.GetModifiedAtOk()),
 			"modified_by":                 nullableStringTypes(workspace.GetModifiedByOk()),
 			"private_acl_enabled":         nullableBoolTypes(workspace.GetPrivateAclEnabledOk()),
-			"private_acl_resources":       privateAclResourcesToList(ctx, workspace.GetPrivateAclResources(), &resp.Diagnostics),
+			"private_acl_resources":       privateAclResourcesToSet(ctx, workspace.GetPrivateAclResources(), &resp.Diagnostics),
+			"public_acl_enabled":          nullableBoolTypes(workspace.GetPublicAclEnabledOk()),
+			"public_acl_state":            nullableStringTypes(workspace.GetPublicAclStateOk()),
+			"public_ips":                  publicIpsToList(ctx, workspace.GetPublicIps(), &resp.Diagnostics),
+			"public_endpoint_enabled":     nullableBoolTypes(workspace.GetPublicEndpointEnabledOk()),
 			"private_prometheus_endpoint": nullableStringTypes(workspace.GetPrivatePrometheusEndpointOk()),
+			"public_prometheus_endpoint":  nullableStringTypes(workspace.GetPublicPrometheusEndpointOk()),
 		},
 	)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
+
+	// Ensure Optional+Computed attributes are known in the resulting state.
+	publicAclEnabled, publicAclEnabledOk := workspace.GetPublicAclEnabledOk()
+	plan.PublicAclEnabled = resolveOptionalBool(plan.PublicAclEnabled, publicAclEnabled, publicAclEnabledOk)
+	publicEndpointEnabled, publicEndpointEnabledOk := workspace.GetPublicEndpointEnabledOk()
+	plan.PublicEndpointEnabled = resolveOptionalBool(plan.PublicEndpointEnabled, publicEndpointEnabled, publicEndpointEnabledOk)
 
 	plan.WorkspaceId = types.StringValue(workspace.GetId())
 	plan.Workspace = workspaceObj
@@ -400,11 +502,11 @@ func (r *smpWorkspaceResource) Delete(ctx context.Context, req resource.DeleteRe
 
 	err := r.client.DeleteWorkspace(ctx, state.WorkspaceId.ValueString())
 	if err != nil {
-	  detail := client.GetDetailFromError(err)
-	  resp.Diagnostics.AddError(ErrDeleteWorkspace,
-	      fmt.Sprintf(ErrDeleteWorkspaceFmt, err.Error(), detail))
-	  return
-   }
+		detail := client.GetDetailFromError(err)
+		resp.Diagnostics.AddError(ErrDeleteWorkspace,
+			fmt.Sprintf(ErrDeleteWorkspaceFmt, err.Error(), detail))
+		return
+	}
 }
 
 // --------------------------------------------------------------------------

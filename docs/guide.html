@@ -285,10 +285,6 @@
 				<li><a href='data-sources/scr_images' target='contentFrame'>scr_images</a></li>
 				<li><a href='data-sources/scr_repositories' target='contentFrame'>scr_repositories</a></li>
 				<li><a href='data-sources/scr_repository' target='contentFrame'>scr_repository</a></li>
-				<li><a href='data-sources/scr_tag' target='contentFrame'>scr_tag</a></li>
-				<li><a href='data-sources/scr_tag_packages' target='contentFrame'>scr_tag_packages</a></li>
-				<li><a href='data-sources/scr_tag_secrets' target='contentFrame'>scr_tag_secrets</a></li>
-				<li><a href='data-sources/scr_tag_vulnerabilities' target='contentFrame'>scr_tag_vulnerabilities</a></li>
 				<li><a href='data-sources/scr_tags' target='contentFrame'>scr_tags</a></li>
 			</ul>
 			<p>Resources</p>
@@ -354,20 +350,6 @@
 			<p>Resources</p>
 			<ul>
 				<li><a href='resources/eventstreams_cluster' target='contentFrame'>eventstreams_cluster</a></li>
-			</ul>
-		</div>
-		<p class='category collapsible-header'>File Storage Access Rule</p>
-		<div class='collapsible'>
-			<p>Resources</p>
-			<ul>
-				<li><a href='resources/filestorage_access_rule' target='contentFrame'>filestorage_access_rule</a></li>
-			</ul>
-		</div>
-		<p class='category collapsible-header'>File Storage Access Rules</p>
-		<div class='collapsible'>
-			<p>Data Sources</p>
-			<ul>
-				<li><a href='data-sources/filestorage_access_rules' target='contentFrame'>filestorage_access_rules</a></li>
 			</ul>
 		</div>
 		<p class='category collapsible-header'>File Storage Replication</p>
@@ -503,6 +485,20 @@
 				<li><a href='resources/iam_identity_center_instance' target='contentFrame'>iam_identity_center_instance</a></li>
 			</ul>
 		</div>
+		<p class='category collapsible-header'>Key Management Service</p>
+		<div class='collapsible'>
+			<p>Data Sources</p>
+			<ul>
+				<li><a href='data-sources/kms_ciphertext' target='contentFrame'>kms_ciphertext</a></li>
+				<li><a href='data-sources/kms_key' target='contentFrame'>kms_key</a></li>
+				<li><a href='data-sources/kms_keys' target='contentFrame'>kms_keys</a></li>
+				<li><a href='data-sources/kms_secrets' target='contentFrame'>kms_secrets</a></li>
+			</ul>
+			<p>Resources</p>
+			<ul>
+				<li><a href='resources/kms_key' target='contentFrame'>kms_key</a></li>
+			</ul>
+		</div>
 		<p class='category collapsible-header'>Keypair</p>
 		<div class='collapsible'>
 			<p>Data Sources</p>
@@ -520,13 +516,16 @@
 			<p>Data Sources</p>
 			<ul>
 				<li><a href='data-sources/ske_cluster' target='contentFrame'>ske_cluster</a></li>
+				<li><a href='data-sources/ske_cluster_check_duplication' target='contentFrame'>ske_cluster_check_duplication</a></li>
 				<li><a href='data-sources/ske_cluster_deletion_protection' target='contentFrame'>ske_cluster_deletion_protection</a></li>
 				<li><a href='data-sources/ske_clusters' target='contentFrame'>ske_clusters</a></li>
 				<li><a href='data-sources/ske_kubernetes_versions' target='contentFrame'>ske_kubernetes_versions</a></li>
 				<li><a href='data-sources/ske_nodepool' target='contentFrame'>ske_nodepool</a></li>
+				<li><a href='data-sources/ske_nodepool_check_duplication' target='contentFrame'>ske_nodepool_check_duplication</a></li>
 				<li><a href='data-sources/ske_nodepool_images' target='contentFrame'>ske_nodepool_images</a></li>
 				<li><a href='data-sources/ske_nodepoolnodes' target='contentFrame'>ske_nodepoolnodes</a></li>
 				<li><a href='data-sources/ske_nodepools' target='contentFrame'>ske_nodepools</a></li>
+				<li><a href='data-sources/ske_pods' target='contentFrame'>ske_pods</a></li>
 			</ul>
 			<p>Resources</p>
 			<ul>
@@ -536,6 +535,7 @@
 				<li><a href='resources/ske_cluster_nfs_volume' target='contentFrame'>ske_cluster_nfs_volume</a></li>
 				<li><a href='resources/ske_cluster_subnets' target='contentFrame'>ske_cluster_subnets</a></li>
 				<li><a href='resources/ske_nodepool' target='contentFrame'>ske_nodepool</a></li>
+				<li><a href='resources/ske_nodepool_security_groups' target='contentFrame'>ske_nodepool_security_groups</a></li>
 			</ul>
 		</div>
 		<p class='category collapsible-header'>LB Certificate</p>
@@ -649,7 +649,6 @@
 			<ul>
 				<li><a href='resources/multinodegpucluster_cluster_fabric_member' target='contentFrame'>multinodegpucluster_cluster_fabric_member</a></li>
 				<li><a href='resources/multinodegpucluster_gpunode' target='contentFrame'>multinodegpucluster_gpunode</a></li>
-				<li><a href='resources/multinodegpucluster_gpunode_public_nat_ip' target='contentFrame'>multinodegpucluster_gpunode_public_nat_ip</a></li>
 			</ul>
 		</div>
 		<p class='category collapsible-header'>Mysql</p>
@@ -779,17 +778,6 @@
 		<div class='collapsible'>
 			<p>Data Sources</p>
 			<ul>
-				<li><a href='data-sources/parallel_filestorage_volume' target='contentFrame'>parallel_filestorage_volume</a></li>
-			</ul>
-			<p>Resources</p>
-			<ul>
-				<li><a href='resources/parallel_filestorage_volume' target='contentFrame'>parallel_filestorage_volume</a></li>
-			</ul>
-		</div>
-		<p class='category collapsible-header'>Parallel File Storage Volumes</p>
-		<div class='collapsible'>
-			<p>Data Sources</p>
-			<ul>
 				<li><a href='data-sources/parallel_filestorage_volumes' target='contentFrame'>parallel_filestorage_volumes</a></li>
 			</ul>
 		</div>
@@ -843,6 +831,17 @@
 			<p>Resources</p>
 			<ul>
 				<li><a href='resources/postgresql_cluster' target='contentFrame'>postgresql_cluster</a></li>
+			</ul>
+		</div>
+		<p class='category collapsible-header'>Queue Service</p>
+		<div class='collapsible'>
+			<p>Data Sources</p>
+			<ul>
+				<li><a href='data-sources/queueservice_queue' target='contentFrame'>queueservice_queue</a></li>
+			</ul>
+			<p>Resources</p>
+			<ul>
+				<li><a href='resources/queueservice_queue' target='contentFrame'>queueservice_queue</a></li>
 			</ul>
 		</div>
 		<p class='category collapsible-header'>Resource Group</p>
@@ -1049,6 +1048,7 @@
 				<li><a href='data-sources/vpc_transit_gateway_rules' target='contentFrame'>vpc_transit_gateway_rules</a></li>
 				<li><a href='data-sources/vpc_transit_gateway_vpc_connections' target='contentFrame'>vpc_transit_gateway_vpc_connections</a></li>
 				<li><a href='data-sources/vpc_transit_gateways' target='contentFrame'>vpc_transit_gateways</a></li>
+				<li><a href='data-sources/vpc_vpc_endpoint_connectable_resources' target='contentFrame'>vpc_vpc_endpoint_connectable_resources</a></li>
 				<li><a href='data-sources/vpc_vpc_endpoints' target='contentFrame'>vpc_vpc_endpoints</a></li>
 				<li><a href='data-sources/vpc_vpc_peering' target='contentFrame'>vpc_vpc_peering</a></li>
 				<li><a href='data-sources/vpc_vpc_peering_rules' target='contentFrame'>vpc_vpc_peering_rules</a></li>
@@ -1140,6 +1140,80 @@
 			<p>Resources</p>
 			<ul>
 				<li><a href='resources/virtualserver_volume' target='contentFrame'>virtualserver_volume</a></li>
+			</ul>
+		</div>
+		<p class='category collapsible-header'>samsungcloudplatformv2_filestorage_access_rule</p>
+		<div class='collapsible'>
+			<p>Resources</p>
+			<ul>
+				<li><a href='resources/filestorage_access_rule' target='contentFrame'>filestorage_access_rule</a></li>
+			</ul>
+		</div>
+		<p class='category collapsible-header'>samsungcloudplatformv2_filestorage_access_rules</p>
+		<div class='collapsible'>
+			<p>Data Sources</p>
+			<ul>
+				<li><a href='data-sources/filestorage_access_rules' target='contentFrame'>filestorage_access_rules</a></li>
+			</ul>
+		</div>
+		<p class='category collapsible-header'>samsungcloudplatformv2_multinodegpucluster_gpunode_public_nat_ip</p>
+		<div class='collapsible'>
+			<p>Resources</p>
+			<ul>
+				<li><a href='resources/multinodegpucluster_gpunode_public_nat_ip' target='contentFrame'>multinodegpucluster_gpunode_public_nat_ip</a></li>
+			</ul>
+		</div>
+		<p class='category collapsible-header'>samsungcloudplatformv2_parallel_filestorage_access_rule</p>
+		<div class='collapsible'>
+			<p>Resources</p>
+			<ul>
+				<li><a href='resources/parallel_filestorage_access_rule' target='contentFrame'>parallel_filestorage_access_rule</a></li>
+			</ul>
+		</div>
+		<p class='category collapsible-header'>samsungcloudplatformv2_parallel_filestorage_access_rules</p>
+		<div class='collapsible'>
+			<p>Data Sources</p>
+			<ul>
+				<li><a href='data-sources/parallel_filestorage_access_rules' target='contentFrame'>parallel_filestorage_access_rules</a></li>
+			</ul>
+		</div>
+		<p class='category collapsible-header'>samsungcloudplatformv2_parallel_filestorage_volume</p>
+		<div class='collapsible'>
+			<p>Data Sources</p>
+			<ul>
+				<li><a href='data-sources/parallel_filestorage_volume' target='contentFrame'>parallel_filestorage_volume</a></li>
+			</ul>
+			<p>Resources</p>
+			<ul>
+				<li><a href='resources/parallel_filestorage_volume' target='contentFrame'>parallel_filestorage_volume</a></li>
+			</ul>
+		</div>
+		<p class='category collapsible-header'>samsungcloudplatformv2_scr_tag</p>
+		<div class='collapsible'>
+			<p>Data Sources</p>
+			<ul>
+				<li><a href='data-sources/scr_tag' target='contentFrame'>scr_tag</a></li>
+			</ul>
+		</div>
+		<p class='category collapsible-header'>samsungcloudplatformv2_scr_tag_packages</p>
+		<div class='collapsible'>
+			<p>Data Sources</p>
+			<ul>
+				<li><a href='data-sources/scr_tag_packages' target='contentFrame'>scr_tag_packages</a></li>
+			</ul>
+		</div>
+		<p class='category collapsible-header'>samsungcloudplatformv2_scr_tag_secrets</p>
+		<div class='collapsible'>
+			<p>Data Sources</p>
+			<ul>
+				<li><a href='data-sources/scr_tag_secrets' target='contentFrame'>scr_tag_secrets</a></li>
+			</ul>
+		</div>
+		<p class='category collapsible-header'>samsungcloudplatformv2_scr_tag_vulnerabilities</p>
+		<div class='collapsible'>
+			<p>Data Sources</p>
+			<ul>
+				<li><a href='data-sources/scr_tag_vulnerabilities' target='contentFrame'>scr_tag_vulnerabilities</a></li>
 			</ul>
 		</div>
 	</div>

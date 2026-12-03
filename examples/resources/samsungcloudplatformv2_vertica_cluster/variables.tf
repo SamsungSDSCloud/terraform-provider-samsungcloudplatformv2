@@ -41,7 +41,9 @@ variable "instance_groups" {
       size_gb     = number
     }))
     instances = list(object({
-      role_type = string
+      role_type        = string
+      zone_name        = optional(string)
+      local_ip_address = optional(string)
     }))
   }))
   default = [{
@@ -56,9 +58,10 @@ variable "instance_groups" {
     }]
     instances = [{
       role_type = "DATA"
+      zone_name = "kr-west1-y"
     }]
     role_type        = "DATA"
-    server_type_name = "db1v1m2"
+    server_type_name = "db1v2m4"
   }]
 }
 
@@ -75,6 +78,11 @@ variable "name" {
 variable "subnet_id" {
   type    = string
   default = "ENTER YOUR RESOURCE'S SUBNET_ID"
+}
+
+variable "local_subnet_id" {
+  type    = string
+  default = "ENTER YOUR RESOURCE'S LOCAL_SUBNET_ID"
 }
 
 // OPTION

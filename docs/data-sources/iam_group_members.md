@@ -28,8 +28,15 @@ data "samsungcloudplatformv2_iam_group_members" "group_members" {
 
 
 output "group_members" {
-  value = data.samsungcloudplatformv2_iam_group_members.group_members
+  value = {
+    count    = data.samsungcloudplatformv2_iam_group_members.group_members.total_count
+    page     = data.samsungcloudplatformv2_iam_group_members.group_members.page
+    size     = data.samsungcloudplatformv2_iam_group_members.group_members.size
+    sort     = split(",", data.samsungcloudplatformv2_iam_group_members.group_members.sort)
+    group_members = data.samsungcloudplatformv2_iam_group_members.group_members.group_members
+  }
 }
+
 
 variable "group_id" {
   type    = string
@@ -95,6 +102,11 @@ variable "creator_email" {
   - example : 'user@example.com'
 - `user_name` (String) Filter by user name.
   - example : 'john.doe'
+
+### Read-Only
+
+- `total_count` (Number) Total number of members in the group.
+  - example : 20
 
 <a id="nestedatt--group_members"></a>
 ### Nested Schema for `group_members`

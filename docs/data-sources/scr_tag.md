@@ -1,6 +1,6 @@
 ---
 page_title: "samsungcloudplatformv2_scr_tag Data Source - samsungcloudplatformv2"
-subcategory: Container Registry
+subcategory: samsungcloudplatformv2_scr_tag
 description: |-
   Get details of a specific tag in a Container Registry repository.
 ---

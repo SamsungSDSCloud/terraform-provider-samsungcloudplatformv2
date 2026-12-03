@@ -21,7 +21,7 @@ func (m computedNullToUnknownPlanModifier) MarkdownDescription(ctx context.Conte
 	return m.Description(ctx)
 }
 
-func (m computedNullToUnknownPlanModifier) PlanModifyString(_ context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+func (m computedNullToUnknownPlanModifier) PlanModifyString(ctx context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
 	// User explicitly set a value: keep it.
 	if !req.ConfigValue.IsNull() {
 		return
@@ -34,5 +34,25 @@ func (m computedNullToUnknownPlanModifier) PlanModifyString(_ context.Context, r
 	if req.PlanValue.IsUnknown() {
 		return
 	}
+	// The element itself already exists in state and the server left this value
+	// null (e.g. no public IP when NAT is disabled): keep it null. Marking it
+	// unknown here would show "(known after apply)" on every plan.
+	if elementExistsInState(ctx, req) {
+		return
+	}
 	resp.PlanValue = types.StringUnknown()
+}
+
+// elementExistsInState reports whether the object that holds this attribute
+// (the parent path, e.g. instances[2]) is present in prior state.
+func elementExistsInState(ctx context.Context, req planmodifier.StringRequest) bool {
+	parent := req.Path.ParentPath()
+	if len(parent.Steps()) == 0 || req.State.Raw.IsNull() {
+		return false
+	}
+	var obj types.Object
+	if diags := req.State.GetAttribute(ctx, parent, &obj); diags.HasError() {
+		return false
+	}
+	return !obj.IsNull() && !obj.IsUnknown()
 }

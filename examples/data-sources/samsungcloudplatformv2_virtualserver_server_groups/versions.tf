@@ -1,7 +1,7 @@
 terraform {
   required_providers {
     samsungcloudplatformv2 = {
-      version = "6.1.2"
+      version = "7.0.0"
       source = "SamsungSDSCloud/samsungcloudplatformv2"
     }
   }

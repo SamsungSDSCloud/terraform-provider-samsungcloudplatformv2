@@ -8,9 +8,14 @@ variable "allowable_ip_addresses" {
   default = ["192.168.10.1/32", "1.1.1.1/32"]
 }
 
+variable "local_subnet_id" {
+  type    = string
+  default = "ENTER YOUR RESOURCE'S LOCAL_SUBNET_ID"
+}
+
 variable "ha_enabled" {
   type    = bool
-  default = false
+  default = true
 }
 
 variable "nat_enabled" {
@@ -52,12 +57,15 @@ variable "instance_groups" {
     role_type        = string
     server_type_name = string
     block_storage_groups = list(object({
-      role_type   = string
-      volume_type = string
-      size_gb     = number
+      role_type      = string
+      volume_type    = string
+      size_gb        = number
+      max_iops       = optional(number)
+      max_throughput = optional(number)
     }))
     instances = list(object({
       role_type = string
+      zone_name = string
     }))
   }))
   default = [{
@@ -66,14 +74,20 @@ variable "instance_groups" {
       size_gb     = 104
       volume_type = "SSD"
       }, {
-      role_type   = "DATA"
-      size_gb     = 16
-      volume_type = "SSD"
+      max_iops       = 5000
+      max_throughput = 500
+      role_type      = "DATA"
+      size_gb        = 16
+      volume_type    = "SSD_Provisioned"
     }]
     instances = [{
       role_type = "ACTIVE"
+      zone_name = "kr-west1-y"
+      }, {
+      role_type = "STANDBY"
+      zone_name = "kr-west1-y"
     }]
-    role_type        = "ACTIVE"
+    role_type        = "ACTIVE_STANDBY"
     server_type_name = "db1v2m4"
   }]
 }

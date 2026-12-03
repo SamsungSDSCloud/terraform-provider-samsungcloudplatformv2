@@ -3,8 +3,8 @@ package securitygroup
 import (
 	"context"
 
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpsecuritygroup "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/security-group/1.0"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpsecuritygroup "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/security-group/1.2"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -77,7 +77,7 @@ func (client *Client) GetSecurityGroup(ctx context.Context, securityGroupId stri
 	return resp, err
 }
 
-func (client *Client) UpdateSecurityGroup(ctx context.Context, securityGroupId string, request SecurityGroupResource) error {
+func (client *Client) UpdateSecurityGroup(ctx context.Context, securityGroupId string, request SecurityGroupResource) (*scpsecuritygroup.SecurityGroupShowResponse, error) {
 	req := client.sdkClient.SecurityGroupV1SecurityGroupApiAPI.SetSecurityGroup(ctx, securityGroupId) // 호출을 위한 구조체를 반환 받는다.
 	loggable := request.Loggable.ValueBool()
 	loggableNS := scpsecuritygroup.NullableBool{}
@@ -88,8 +88,8 @@ func (client *Client) UpdateSecurityGroup(ctx context.Context, securityGroupId s
 		Loggable:    loggableNS,
 	})
 
-	_, err := req.Execute()
-	return err
+	resp, _, err := req.Execute()
+	return resp, err
 }
 
 func (client *Client) DeleteSecurityGroup(ctx context.Context, securityGroupId string) error {
@@ -101,7 +101,7 @@ func (client *Client) DeleteSecurityGroup(ctx context.Context, securityGroupId s
 
 //------------------- Security Group Rule -------------------//
 
-func (client *Client) GetSecurityGroupRuleList(page types.Int32, size types.Int32, sort types.String, id types.String, securityGroupId types.String, remoteIpPrefix types.String, remoteGroupId types.String, description types.String, direction types.String, service types.String) (*scpsecuritygroup.SecurityGroupRuleListResponse, error) {
+func (client *Client) GetSecurityGroupRuleList(page types.Int32, size types.Int32, sort types.String, id types.String, securityGroupId types.String, remoteIpPrefix types.String, remoteGroupId types.String, description types.String, direction types.String, service types.String) (*scpsecuritygroup.SecurityGroupRuleListResponseV1Dot1, error) {
 
 	ctx := context.Background()
 	req := client.sdkClient.SecurityGroupV1SecurityGroupRuleApiAPI.ListSecurityGroupRules(ctx) // 호출을 위한 구조체를 반환 받는다.
@@ -139,7 +139,7 @@ func (client *Client) GetSecurityGroupRuleList(page types.Int32, size types.Int3
 	return resp, err
 }
 
-func (client *Client) CreateSecurityGroupRule(ctx context.Context, request SecurityGroupRuleResource) (*scpsecuritygroup.SecurityGroupRuleShowResponse, error) {
+func (client *Client) CreateSecurityGroupRule(ctx context.Context, request SecurityGroupRuleResource) (*scpsecuritygroup.SecurityGroupRuleShowResponseV1Dot1, error) {
 	req := client.sdkClient.SecurityGroupV1SecurityGroupRuleApiAPI.CreateSecurityGroupRule(ctx) // 호출을 위한 구조체를 반환 받는다
 	description := request.Description.ValueString()
 	descriptionNS := scpsecuritygroup.NullableString{}
@@ -169,7 +169,7 @@ func (client *Client) CreateSecurityGroupRule(ctx context.Context, request Secur
 		ethertypeNS.Set(&ethertype)
 	}
 
-	req = req.SecurityGroupRuleCreateRequest(scpsecuritygroup.SecurityGroupRuleCreateRequest{
+	req = req.SecurityGroupRuleCreateRequestV1Dot1(scpsecuritygroup.SecurityGroupRuleCreateRequestV1Dot1{
 		SecurityGroupId: request.SecurityGroupId.ValueString(),
 		Ethertype:       ethertypeNS,
 		Protocol:        protocolNS,
@@ -178,14 +178,14 @@ func (client *Client) CreateSecurityGroupRule(ctx context.Context, request Secur
 		RemoteIpPrefix:  remoteIpPrefixNS,
 		RemoteGroupId:   remoteGroupIdNS,
 		Description:     descriptionNS,
-		Direction:       request.Direction.ValueString(),
+		Direction:       scpsecuritygroup.Direction(request.Direction.ValueString()),
 	})
 
 	resp, _, err := req.Execute() // Execute 메서드를 호출하여 실행한다.
 	return resp, err
 }
 
-func (client *Client) GetSecurityGroupRule(ctx context.Context, securityGroupRuleId string) (*scpsecuritygroup.SecurityGroupRuleShowResponse, error) {
+func (client *Client) GetSecurityGroupRule(ctx context.Context, securityGroupRuleId string) (*scpsecuritygroup.SecurityGroupRuleShowResponseV1Dot1, error) {
 	req := client.sdkClient.SecurityGroupV1SecurityGroupRuleApiAPI.ShowSecurityGroupRule(ctx, securityGroupRuleId) // 호출을 위한 구조체를 반환 받는다.
 
 	resp, _, err := req.Execute() // Execute 메서드를 호출하여 실행한다.

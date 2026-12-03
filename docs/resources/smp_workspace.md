@@ -74,7 +74,10 @@ variable "resource_type" {
 ### Optional
 
 - `private_acl_enabled` (Boolean) Enable private ACL access.
-- `private_acl_resources` (Attributes List) List of private ACL resources. (see [below for nested schema](#nestedatt--private_acl_resources))
+- `private_acl_resources` (Attributes Set) Set of private ACL resources. (see [below for nested schema](#nestedatt--private_acl_resources))
+- `public_acl_enabled` (Boolean) Enable public ACL access.
+- `public_endpoint_enabled` (Boolean) Enable public Prometheus endpoint.
+- `public_ips` (List of String) List of public ACL IP addresses or CIDR blocks.
 - `workspace_id` (String) Workspace ID.
 
 ### Read-Only
@@ -107,8 +110,13 @@ Read-Only:
 - `modified_by` (String)
 - `name` (String)
 - `private_acl_enabled` (Boolean)
-- `private_acl_resources` (Attributes List) (see [below for nested schema](#nestedatt--workspace--private_acl_resources))
+- `private_acl_resources` (Attributes Set) (see [below for nested schema](#nestedatt--workspace--private_acl_resources))
 - `private_prometheus_endpoint` (String)
+- `public_acl_enabled` (Boolean)
+- `public_acl_state` (String)
+- `public_endpoint_enabled` (Boolean)
+- `public_ips` (List of String)
+- `public_prometheus_endpoint` (String)
 - `state` (String)
 
 <a id="nestedatt--workspace--private_acl_resources"></a>

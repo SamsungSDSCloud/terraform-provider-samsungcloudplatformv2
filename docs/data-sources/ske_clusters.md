@@ -96,7 +96,7 @@ variable "clusters_filter_use_regex" {
 - `filter` (Block List) Filter (see [below for nested schema](#nestedblock--filter))
 - `kubernetes_version` (List of String) KubernetesVersion List
   - example: [v1.29.8]
-- `name` (String) Name
+- `name` (String) Name (partial match, contains). % and _ are matched as literal characters, not wildcards.
   - example: sample-cluster
 - `page` (Number) Page
   - example: 0
@@ -116,6 +116,7 @@ variable "clusters_filter_use_regex" {
 
 ### Read-Only
 
+- `clusters` (Attributes List) A list of cluster. (see [below for nested schema](#nestedatt--clusters))
 - `ids` (List of String) ID List
 
 <a id="nestedblock--filter"></a>
@@ -129,3 +130,26 @@ Required:
   - example: true
 - `values` (List of String) Filtering values. Each matching value is appended. (OR rule)
   - example: ['values']
+
+
+<a id="nestedatt--clusters"></a>
+### Nested Schema for `clusters`
+
+Read-Only:
+
+- `deletion_protected_nodepools` (Attributes List) List of nodepools with deletion protection enabled in the cluster
+  - example: {id='8d7a4835-1aea-4291-9c61-1a865736b392', name='my-protected-nodepool'} (see [below for nested schema](#nestedatt--clusters--deletion_protected_nodepools))
+- `id` (String) Cluster ID
+  - example: YOUR RESOURCE'S ID
+- `name` (String) Cluster Name
+  - example: sample-cluster
+
+<a id="nestedatt--clusters--deletion_protected_nodepools"></a>
+### Nested Schema for `clusters.deletion_protected_nodepools`
+
+Read-Only:
+
+- `id` (String) Nodepool ID with deletion protection enabled
+  - example: YOUR RESOURCE'S ID
+- `name` (String) Nodepool Name with deletion protection enabled
+  - example: my-protected-nodepool

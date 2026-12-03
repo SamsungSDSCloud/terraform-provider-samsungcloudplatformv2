@@ -18,6 +18,7 @@ provider "samsungcloudplatformv2" {
 resource "samsungcloudplatformv2_mariadb_cluster" "cluster" {
   dbaas_engine_version_id   = var.dbaas_engine_version_id
   allowable_ip_addresses    = var.allowable_ip_addresses
+  local_subnet_id           = var.local_subnet_id
   ha_enabled                = var.ha_enabled
   init_config_option        = var.init_config_option
   instance_groups           = var.instance_groups
@@ -49,9 +50,14 @@ variable "allowable_ip_addresses" {
   default = ["192.168.10.1/32", "1.1.1.1/32"]
 }
 
+variable "local_subnet_id" {
+  type    = string
+  default = "ENTER YOUR RESOURCE'S LOCAL_SUBNET_ID"
+}
+
 variable "ha_enabled" {
   type    = bool
-  default = false
+  default = true
 }
 
 variable "nat_enabled" {
@@ -93,12 +99,15 @@ variable "instance_groups" {
     role_type        = string
     server_type_name = string
     block_storage_groups = list(object({
-      role_type   = string
-      volume_type = string
-      size_gb     = number
+      role_type      = string
+      volume_type    = string
+      size_gb        = number
+      max_iops       = optional(number)
+      max_throughput = optional(number)
     }))
     instances = list(object({
       role_type = string
+      zone_name = string
     }))
   }))
   default = [{
@@ -107,14 +116,20 @@ variable "instance_groups" {
       size_gb     = 104
       volume_type = "SSD"
       }, {
-      role_type   = "DATA"
-      size_gb     = 16
-      volume_type = "SSD"
+      max_iops       = 5000
+      max_throughput = 500
+      role_type      = "DATA"
+      size_gb        = 16
+      volume_type    = "SSD_Provisioned"
     }]
     instances = [{
       role_type = "ACTIVE"
+      zone_name = "kr-west1-y"
+      }, {
+      role_type = "STANDBY"
+      zone_name = "kr-west1-y"
     }]
-    role_type        = "ACTIVE"
+    role_type        = "ACTIVE_STANDBY"
     server_type_name = "db1v2m4"
   }]
 }
@@ -218,6 +233,8 @@ variable "service_watch_log_collection" {
 
 ### Optional
 
+- `local_subnet_id` (String) Local Subnet ID for the heartbeat network. Required when ha_enabled = true. Must be a LOCAL type Public Zone Subnet in the same VPC as subnet_id. Supported from API v1.4.
+  - example: YOUR RESOURCE'S LOCAL_SUBNET_ID
 - `origin_cluster_id` (String) Origin cluster ID to create this cluster from (restore/replica)
   - example: YOUR RESOURCE'S ORIGIN_CLUSTER_ID
 - `service_watch_log_collection` (Boolean) ServiceWatchLogCollection
@@ -318,6 +335,13 @@ Required:
 - `volume_type` (String) Volume type 
   - example: 'SSD'
 
+Optional:
+
+- `max_iops` (Number) Maximum IOPS. Required when volume_type is SSD_Provisioned (range 5000~20000), must not be set for other volume types.
+  - example: 10000
+- `max_throughput` (Number) Maximum throughput in MB/s. Required when volume_type is SSD_Provisioned (range 250~1000), must not be set for other volume types.
+  - example: 500
+
 Read-Only:
 
 - `id` (String) Block storage group ID
@@ -337,10 +361,14 @@ Required:
 
 Optional:
 
+- `local_ip_address` (String) Local IP address in the Local Subnet. Auto-assigned when not set; when set it must be available and non-duplicated in the Local Subnet. All instances must either auto-assign or be manually assigned, mixing is not allowed. Supported from API v1.4.
+  - example: 10.0.0.10
 - `public_ip_id` (String) Public IP ID (Required when NatEnabled=True & HaEnabled=False)
   - example: YOUR RESOURCE'S PUBLIC_IP_ID
 - `service_ip_address` (String) User subnet IP address
   - example: 192.168.4.22
+- `zone_name` (String) Zone name to place the instance in.
+  - example: kr-west1-a
 
 Read-Only:
 

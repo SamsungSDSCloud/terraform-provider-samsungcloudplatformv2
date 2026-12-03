@@ -32,6 +32,7 @@ resource "samsungcloudplatformv2_postgresql_cluster" "cluster" {
   vip_public_ip_id        = var.vip_public_ip_id
   virtual_ip_address      = var.virtual_ip_address
   service_watch_log_collection = var.service_watch_log_collection
+  local_subnet_id         = var.local_subnet_id
 }
 
 
@@ -49,9 +50,14 @@ variable "dbaas_engine_version_id" {
   default = "ENTER YOUR RESOURCE'S DBAAS_ENGINE_VERSION_ID"
 }
 
+variable "local_subnet_id" {
+  type    = string
+  default = "ENTER YOUR RESOURCE'S LOCAL_SUBNET_ID"
+}
+
 variable "ha_enabled" {
   type    = bool
-  default = false
+  default = true
 }
 
 variable "nat_enabled" {
@@ -95,12 +101,15 @@ variable "instance_groups" {
     role_type        = string
     server_type_name = string
     block_storage_groups = list(object({
-      role_type   = string
-      volume_type = string
-      size_gb     = number
+      role_type      = string
+      volume_type    = string
+      size_gb        = number,
+      max_iops       = optional(number)
+      max_throughput = optional(number)
     }))
     instances = list(object({
       role_type = string
+      zone_name = string
     }))
   }))
   default = [{
@@ -109,14 +118,20 @@ variable "instance_groups" {
       size_gb     = 104
       volume_type = "SSD"
       }, {
-      role_type   = "DATA"
-      size_gb     = 16
-      volume_type = "SSD"
+      max_iops       = 5000
+      max_throughput = 250
+      role_type      = "DATA"
+      size_gb        = 16
+      volume_type    = "SSD_Provisioned"
     }]
     instances = [{
       role_type = "ACTIVE"
+      zone_name = "kr-west1-y"
+      }, {
+      role_type = "STANDBY"
+      zone_name = "kr-west1-y"
     }]
-    role_type        = "ACTIVE"
+    role_type        = "ACTIVE_STANDBY"
     server_type_name = "db1v2m8"
   }]
 }
@@ -220,6 +235,8 @@ variable "service_watch_log_collection" {
 
 ### Optional
 
+- `local_subnet_id` (String) Local subnet ID for the heartbeat network (required when HA enabled)
+  - example: YOUR RESOURCE'S LOCAL_SUBNET_ID
 - `origin_cluster_id` (String) Origin cluster ID to create this cluster from (restore/replica)
   - example: YOUR RESOURCE'S ORIGIN_CLUSTER_ID
 - `service_watch_log_collection` (Boolean) ServiceWatchLogCollection
@@ -322,6 +339,13 @@ Required:
 - `volume_type` (String) Volume type 
   - example: 'SSD'
 
+Optional:
+
+- `max_iops` (Number) Max iops (SSD_PROVISIONED only)
+  - example: 5000
+- `max_throughput` (Number) Max throughput (SSD_PROVISIONED only)
+  - example: 250
+
 Read-Only:
 
 - `id` (String) Block storage group ID
@@ -341,10 +365,14 @@ Required:
 
 Optional:
 
+- `local_ip_address` (String) Local IP address
+  - example: 192.168.10.10
 - `public_ip_id` (String) Public IP ID (Required when NatEnabled=True & HaEnabled=False)
   - example: YOUR RESOURCE'S PUBLIC_IP_ID
 - `service_ip_address` (String) User subnet IP address
   - example: 192.168.4.22
+- `zone_name` (String) Zone name
+  - example: kr-west-1a
 
 Read-Only:
 

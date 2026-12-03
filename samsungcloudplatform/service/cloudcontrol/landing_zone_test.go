@@ -8,7 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -95,34 +96,16 @@ func testAccCheckLandingZoneInactive(s *terraform.State) error {
 	defer clearLandingZoneIds()
 
 	ctx := context.Background()
-	scpClient, err := SharedClientForRegion(os.Getenv("SCP_REGION"))
+	// An empty region makes the client use default-region of ~/.scpconf, the account the test ran in.
+	scpClient, err := SharedClientForRegion("")
 	if err != nil {
 		return fmt.Errorf("failed to get client: %v", err)
 	}
 
-	maxRetries := 60
-	retryInterval := 10 * time.Second
-
+	// Only INACTIVE or 404 counts as deleted. Any other read error fails the check instead of passing it.
 	for _, id := range ids {
-		ok := false
-		for i := 0; i < maxRetries; i++ {
-			data, err := scpClient.Client.CloudControl.GetLandingZone(ctx, id)
-			if err != nil {
-				ok = true
-				break
-			}
-			status := string(data.LandingZone.Status)
-			if status == "INACTIVE" {
-				ok = true
-				break
-			}
-			if status == "DELETE_FAILED" {
-				return fmt.Errorf("landing zone %s failed to delete: %s", id, status)
-			}
-			time.Sleep(retryInterval)
-		}
-		if !ok {
-			return fmt.Errorf("timeout waiting for landing zone %s to become INACTIVE", id)
+		if err := waitForLandingZoneInactive(ctx, scpClient, id); err != nil {
+			return fmt.Errorf("landing zone %s was not deleted: %w", id, err)
 		}
 	}
 	return nil
@@ -193,6 +176,14 @@ func sweepLandingZone(region string) error {
 		}
 		if _, err := scpClient.Client.CloudControl.DeleteLandingZone(ctx, id); err != nil {
 			failedIds = append(failedIds, id)
+			continue
+		}
+
+		// The delete is asynchronous. Wait for the result, otherwise a failure after the request
+		// is never noticed and the id is dropped from the file below.
+		if err := waitForLandingZoneInactive(ctx, scpClient, id); err != nil {
+			fmt.Printf("warning: landing zone %s was not deleted: %v\n", id, err)
+			failedIds = append(failedIds, id)
 		}
 	}
 
@@ -201,6 +192,30 @@ func sweepLandingZone(region string) error {
 		saveLandingZoneId(id)
 	}
 	return nil
+}
+
+// waitForLandingZoneInactive waits until a landing zone that is being deleted becomes INACTIVE.
+// Any other status is treated as "still in progress", except DELETE_FAILED, which fails at once.
+func waitForLandingZoneInactive(ctx context.Context, scpClient client.Instance, id string) error {
+	return client.WaitForStatus(ctx, nil, []string{"PENDING"}, []string{"INACTIVE"}, func() (interface{}, string, error) {
+		data, err := scpClient.Client.CloudControl.GetLandingZone(ctx, id)
+		if err != nil {
+			// A landing zone that can no longer be read is gone.
+			if strings.HasPrefix(err.Error(), "404") {
+				return struct{}{}, "INACTIVE", nil
+			}
+			return nil, "", err
+		}
+
+		switch status := string(data.LandingZone.Status); status {
+		case "INACTIVE":
+			return data, "INACTIVE", nil
+		case "DELETE_FAILED":
+			return nil, "", fmt.Errorf("landing zone %s failed to delete: %s", id, status)
+		default:
+			return data, "PENDING", nil
+		}
+	}, 10*time.Minute, -1, -1, -1)
 }
 
 func generateRandomString(n int) string {

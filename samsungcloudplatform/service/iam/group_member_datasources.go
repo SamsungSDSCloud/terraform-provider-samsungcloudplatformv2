@@ -3,14 +3,16 @@ package iam
 import (
 	"context"
 	"fmt"
+	"strings"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/iam"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/iam"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 var (
@@ -62,6 +64,7 @@ func (d *iamGroupMemberDataSources) Schema(_ context.Context, _ datasource.Schem
 			},
 			"size": schema.Int32Attribute{
 				Optional: true,
+				Computed: true,
 				Description: "Size (between 1 and 10000)\n" +
 					"  - example : 100",
 				Validators: []validator.Int32{
@@ -70,14 +73,21 @@ func (d *iamGroupMemberDataSources) Schema(_ context.Context, _ datasource.Schem
 			},
 			"page": schema.Int32Attribute{
 				Optional: true,
+				Computed: true,
 				Description: "Page (between 0 and 10000)\n" +
 					"  - example : 0",
 				Validators: []validator.Int32{
 					int32validator.Between(0, 10000),
 				},
 			},
+			"total_count": schema.Int32Attribute{
+				Computed: true,
+				Description: "Total number of members in the group.\n" +
+					"  - example : 20",
+			},
 			"sort": schema.StringAttribute{
 				Optional: true,
+				Computed: true,
 				Description: "Sort order for results.\n" +
 					"  - example : 'created_at,desc'",
 			},
@@ -206,6 +216,11 @@ func (d *iamGroupMemberDataSources) Read(ctx context.Context, req datasource.Rea
 		)
 		return
 	}
+
+	state.TotalCount = types.Int32Value(data.Count)
+	state.Page = types.Int32Value(data.Page)
+	state.Size = types.Int32Value(data.Size)
+	state.Sort = types.StringValue(strings.Join(data.Sort, ","))
 
 	state.GroupMembers = getGroupMembersV1Dot4(data.GroupMembers)
 

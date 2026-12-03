@@ -3,8 +3,8 @@ package configinspection
 import (
 	"context"
 
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	configinspection "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/configinspection/1.1"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	configinspection "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/configinspection/1.1"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )

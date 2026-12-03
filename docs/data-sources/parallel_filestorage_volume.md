@@ -1,6 +1,6 @@
 ---
 page_title: "samsungcloudplatformv2_parallel_filestorage_volume Data Source - samsungcloudplatformv2"
-subcategory: Parallel File Storage Volume
+subcategory: samsungcloudplatformv2_parallel_filestorage_volume
 description: |-
   
 ---
@@ -37,10 +37,6 @@ variable "id" {
 - `id` (String) ID 
   - example: YOUR RESOURCE'S ID
 
-### Optional
-
-- `access_rules` (Attributes Set) Object of AccessRule (see [below for nested schema](#nestedatt--access_rules))
-
 ### Read-Only
 
 - `account_id` (String) Account ID 
@@ -55,15 +51,7 @@ variable "id" {
   - example : 'my_volume'
 - `state` (String) Volume State 
   - example : 'available'
+- `type_name` (String) Volume Type Name 
+  - example : 'SSD_IB'
 - `zone` (String) Zone 
   - example : 'kr-west1-a'
-
-<a id="nestedatt--access_rules"></a>
-### Nested Schema for `access_rules`
-
-Optional:
-
-- `object_id` (String) Object Id 
-  - example: YOUR RESOURCE'S OBJECT_ID
-- `object_type` (String) Object Type  - example : 'VM' 
-  - pattern: `^(VM|BM|GPU|GPU_NODE|ENDPOINT)$`

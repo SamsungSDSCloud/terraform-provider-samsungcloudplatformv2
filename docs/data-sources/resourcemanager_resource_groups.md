@@ -57,12 +57,15 @@ variable "resource_groups_filter_use_regex" {
 ### Optional
 
 - `filter` (Block List) Filter (see [below for nested schema](#nestedblock--filter))
-- `id` (String) The unique identifier of the resource group.
-
-Example: `e4b2c3f8a1d94b6b9f7e8c2d3a4f5b67`
-- `name` (String) The name of the resource group.
-
-Example: `example-rg`
+- `id` (String) The unique identifier of the resource group.  
+  - example: YOUR RESOURCE'S ID
+  - maxLength : 64  
+  - minLength : 1
+- `name` (String) Name of the resource group.  
+  - example : 'resource-group-1'  
+  - maxLength : 64  
+  - minLength : 3  
+  - pattern : '^[가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9+=,.\@_-]+$'
 - `region` (String) Region
 - `tags` (Map of String) A map of key-value pairs representing tags for the resource.
   - Keys must be a maximum of 128 characters.
@@ -70,9 +73,8 @@ Example: `example-rg`
 
 ### Read-Only
 
-- `ids` (List of String) The unique identifier's list of the resource group.
-
-Example: `[e4b2c3f8a1d94b6b9f7e8c2d3a4f5b67, 70636f984e564b3c9e54e74a53f9318d]`
+- `ids` (List of String) The unique identifier of the resource group.  
+  - example: YOUR RESOURCE'S IDS
 
 <a id="nestedblock--filter"></a>
 ### Nested Schema for `filter`

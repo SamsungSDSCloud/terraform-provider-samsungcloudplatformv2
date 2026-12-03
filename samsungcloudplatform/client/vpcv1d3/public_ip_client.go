@@ -3,7 +3,7 @@ package vpcv1d3
 import (
 	"context"
 
-	scpvpc "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/vpc/1.3"
+	scpvpc "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/vpc/1.3"
 )
 
 //------------ Public IP Resource Methods ------------

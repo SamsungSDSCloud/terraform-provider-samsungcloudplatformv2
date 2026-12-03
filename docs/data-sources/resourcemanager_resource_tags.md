@@ -16,51 +16,47 @@ list of resource tag.
 
 ### Required
 
-- `srn` (String) The System Resource Name (SRN) of the resource group.
-
-Example: `srn:s::13d97ad943ca452481d624f78391df13:kr-west1::resourcemanager:resource-group/70636f984e564b3c9e54e74a53f9318d`
+- `srn` (String) The Samsung Cloud Platform Resource Name (SRN) of the resource group.  
+  - example : 'srn:s::13d97ad943ca452481d624f78391df13:kr-west1::resourcemanager:resource-group/70636f984e564b3c9e54e74a53f9318d'
 
 ### Optional
 
-- `page` (Number) A Number of page.
-
-Example: `1`
-- `size` (Number) A Number of results displayed per page.
-
-Example: `15`
-- `sort` (String) Sorts the query results.
-
-Example: `createdAt:desc`
+- `exclude_managed_tag` (Boolean) exclude managed tag of results.  
+  - example : true
+- `page` (Number) The page number for pagination.  
+  - example : 0
+- `size` (Number) The number of items per page.  
+  - example : 20
+- `sort` (String) The sorting criteria in the format 'field_name:asc' for ascending or 'field_name:desc' for descending order.  
+  - example : created_at:desc
 
 ### Read-Only
 
-- `content` (Attributes) This is set data of SRNs and tags.
-
-Example: See nested attributes below. (see [below for nested schema](#nestedatt--content))
-- `encoded_srn` (String) The System Resource Name (SRN) of the resource group with base64 encoded.
-
-Example: `c3JuOnM6OjEzZDk3YWQ5NDNjYTQ1MjQ4MWQ2MjRmNzgzOTFkZjEzOmtyLXdlc3QxOjpyZXNvdXJjZW1hbmFnZXI6cmVzb3VyY2UtZ3JvdXAvNzA2MzZmOTg0ZTU2NGIzYzllNTRlNzRhNTNmOTMxOGQ=`
+- `content` (Attributes) This is set data of SRNs and tags. (see [below for nested schema](#nestedatt--content))
+- `encoded_srn` (String) The System Resource Name (SRN) of the resource group with base64 encoded.  
+  - example : 'c3JuOnM6OjEzZDk3YWQ5NDNjYTQ1MjQ4MWQ2MjRmNzgzOTFkZjEzOmtyLXdlc3QxOjpyZXNvdXJjZW1hbmFnZXI6cmVzb3VyY2UtZ3JvdXAvNzA2MzZmOTg0ZTU2NGIzYzllNTRlNzRhNTNmOTMxOGQ='
 
 <a id="nestedatt--content"></a>
 ### Nested Schema for `content`
 
 Read-Only:
 
-- `srn` (String) The System Resource Name (SRN) of the resource group.
-
-Example: `srn:s::13d97ad943ca452481d624f78391df13:kr-west1::resourcemanager:resource-group/70636f984e564b3c9e54e74a53f9318d`
-- `tags` (Attributes List) A list of tag.
-
-Example: See nested attributes below. (see [below for nested schema](#nestedatt--content--tags))
+- `srn` (String) The Samsung Cloud Platform Resource Name (SRN) of the resource group.  
+  - example : 'srn:s::13d97ad943ca452481d624f78391df13:kr-west1::resourcemanager:resource-group/70636f984e564b3c9e54e74a53f9318d'
+- `tags` (Attributes List) A list of tag. (see [below for nested schema](#nestedatt--content--tags))
 
 <a id="nestedatt--content--tags"></a>
 ### Nested Schema for `content.tags`
 
 Read-Only:
 
-- `key` (String) The key of the tag.
-
-Example: `Environment`
-- `value` (String) The value of the tag.
-
-Example: `Production`
+- `key` (String) The key of the tag.  
+  - example : 'Environment'  
+  - maxLength : 128  
+  - minLength : 1  
+  - pattern : '^[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ \+\-\=\.\_:/@]*$'
+- `value` (String) The value of the tag.  
+  - example : 'production'  
+  - maxLength : 256  
+  - minLength : 0  
+  - pattern : '^[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ \+\-\=\.\_:/@]*$'

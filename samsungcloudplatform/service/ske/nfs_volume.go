@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/ske"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpske16 "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/ske/1.6"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/ske"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpske "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/ske/1.7"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -170,7 +170,7 @@ func (r *skeClusterNfsVolumeResource) Create(ctx context.Context, req resource.C
 		return
 	}
 
-	clusterObj, diags := r.makeClusterNfsVolumeModel(ctx, (*scpske16.ClusterV1Dot6)(&clusterData.Cluster))
+	clusterObj, diags := r.makeClusterNfsVolumeModel(ctx, &clusterData.Cluster)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -210,7 +210,7 @@ func (r *skeClusterNfsVolumeResource) Read(ctx context.Context, req resource.Rea
 		return
 	}
 
-	clusterObj, diags := r.makeClusterNfsVolumeModel(ctx, (*scpske16.ClusterV1Dot6)(&data.Cluster))
+	clusterObj, diags := r.makeClusterNfsVolumeModel(ctx, &data.Cluster)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -279,7 +279,7 @@ func (r *skeClusterNfsVolumeResource) Update(ctx context.Context, req resource.U
 		return
 	}
 
-	clusterObj, diags := r.makeClusterNfsVolumeModel(ctx, (*scpske16.ClusterV1Dot6)(&clusterData.Cluster))
+	clusterObj, diags := r.makeClusterNfsVolumeModel(ctx, &clusterData.Cluster)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -331,7 +331,7 @@ func (r *skeClusterNfsVolumeResource) Delete(ctx context.Context, req resource.D
 	}
 }
 
-func (r *skeClusterNfsVolumeResource) makeClusterNfsVolumeModel(ctx context.Context, cluster *scpske16.ClusterV1Dot6) (types.Object, diag.Diagnostics) {
+func (r *skeClusterNfsVolumeResource) makeClusterNfsVolumeModel(ctx context.Context, cluster *scpske.ClusterV1Dot7) (types.Object, diag.Diagnostics) {
 	nfsVolumeId := ""
 	if cluster.NfsVolumeId.Get() != nil {
 		nfsVolumeId = *cluster.NfsVolumeId.Get()

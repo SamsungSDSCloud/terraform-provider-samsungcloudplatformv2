@@ -36,18 +36,11 @@ variable "id" {
 
 ### Optional
 
-- `favorite_enabled` (Boolean) Whether it is a favorite dashboard.
- - example : true
 - `id` (String) Dashboard ID.
  - example: YOUR RESOURCE'S ID
-- `name` (String) Dashboard name.
- - example : Production-Web-Servers
-- `share_type` (String) Sharing type.
- - example : Private
-- `srn` (String) Service resource name.
- - example : srn:dev2::account-id:region::scp-servicewatch:dashboard/b48e730a70e74f6aa3d2555000b5c22b
-- `type` (String) Dashboard type.
- - example : Custom
+- `source_account_id` (String) Source account ID to query as a monitoring account (Cross Account). If omitted, the current account is queried.
+ - minLength: 1
+ - maxLength: 64
 
 ### Read-Only
 
@@ -55,12 +48,22 @@ variable "id" {
  - example : 2024-05-17T00:23:17Z
 - `created_by` (String) The user id that created the resource.
  - example: YOUR RESOURCE'S CREATED_BY
+- `favorite_enabled` (Boolean) Whether it is a favorite dashboard.
+ - example : true
 - `modified_at` (String) The timestamp when the resource was last modified, in ISO 8601 format.
  - example : 2024-05-17T00:23:17Z
 - `modified_by` (String) The user id that last modified the resource.
  - example: YOUR RESOURCE'S MODIFIED_BY
+- `name` (String) Dashboard name.
+ - example : Production-Web-Servers
 - `namespace_code` (String) Namespace code of the dashboard.
  - example : kr-west1
+- `share_type` (String) Sharing type.
+ - example : Private
+- `srn` (String) Service resource name.
+ - example : srn:dev2::account-id:region::scp-servicewatch:dashboard/b48e730a70e74f6aa3d2555000b5c22b
+- `type` (String) Dashboard type.
+ - example : Custom
 - `widgets` (Attributes List) List of widgets.
  - example : [{"id": "75da70a1a4fb486ab0282cf90693ec3c", "type": "metric"}] (see [below for nested schema](#nestedatt--widgets))
 
@@ -103,15 +106,14 @@ Read-Only:
 <a id="nestedatt--widgets--properties--metrics"></a>
 ### Nested Schema for `widgets.properties.metrics`
 
-Optional:
-
-- `dimensions` (Attributes List) List of dimensions.
- - example : [{"key": "instance_id", "value": "i-1234567890abcdef0"}] (see [below for nested schema](#nestedatt--widgets--properties--metrics--dimensions))
-
 Read-Only:
 
+- `account_name` (String) Source account name; null for current-account metrics or when the name is unavailable.
+- `available` (Boolean) False when a cross-account metric is unavailable; may be null when available or not applicable.
 - `color` (String) Metric line color.
  - example : #2ecc71
+- `dimensions` (Attributes List) List of dimensions.
+ - example : [{"key": "instance_id", "value": "i-1234567890abcdef0"}] (see [below for nested schema](#nestedatt--widgets--properties--metrics--dimensions))
 - `display_name` (String) Display name (label) of the metric.
  - example : CPU Utilization (%)
 - `name` (String) Metric name.
@@ -120,6 +122,7 @@ Read-Only:
  - example : SCP/Compute
 - `period` (Number) Query period (seconds).
  - example : 300
+- `source_account_id` (String) Source account ID for a cross-account metric.
 - `statistic_type` (String) Statistical function.
  - example : AVG
 

@@ -5,19 +5,22 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/filestorage"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpfilestorage "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/filestorage/1.2"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/filestorage"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpfilestorage "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/filestorage/1.2"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int32planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
 )
 
 const ReplicationId = "replicationId"
@@ -184,8 +187,12 @@ func (f *fileStorageReplicationResource) Schema(ctx context.Context, request res
 					"  - maximum : 128 \n" +
 					"  - minimum : 1  \n",
 				Optional: true,
+				Computed: true,
 				Validators: []validator.Int32{
 					int32validator.Between(1, 128),
+				},
+				PlanModifiers: []planmodifier.Int32{
+					int32planmodifier.UseStateForUnknown(),
 				},
 			},
 			"replication_type": schema.StringAttribute{
@@ -220,13 +227,25 @@ func (f *fileStorageReplicationResource) Create(ctx context.Context, request res
 		return
 	}
 
+	// Save the identifiers before waiting. If the wait fails, Terraform keeps this state and marks
+	// the resource as tainted instead of leaving an untracked replication on the server.
+	plan.ReplicationId = types.StringValue(data.ReplicationId)
+	plan.ReplicationVolumeId = types.StringValue(data.ReplicationVolumeId)
+	plan.ReplicationVolumeZone = types.StringValue(data.ReplicationVolumeZone)
+	plan.SourceVolumeId = types.StringValue(data.SourceVolumeId)
+	plan.SourceVolumeZone = types.StringValue(data.SourceVolumeZone)
+	response.Diagnostics.Append(response.State.Set(ctx, plan)...)
+	if response.Diagnostics.HasError() {
+		return
+	}
+
 	var params = map[string]string{
 		ReplicationId: data.ReplicationId,
 		VolumeId:      data.SourceVolumeId,
 		FieldName:     ReplicationPolicy,
 	}
 
-	replication, err := waitForReplicationStatus(ctx, f.client, params, []string{}, []string{Use})
+	replication, err := waitForReplicationCreated(ctx, f.client, params, []string{Use})
 	if err != nil {
 		response.Diagnostics.AddError(
 			"Error waiting for replication to complete",
@@ -237,6 +256,9 @@ func (f *fileStorageReplicationResource) Create(ctx context.Context, request res
 
 	plan = mapReplicationToPlan(replication, plan)
 	plan.VolumeId = types.StringValue(replication.SourceVolumeId)
+	if plan.BackupRetentionCount.IsNull() || plan.BackupRetentionCount.IsUnknown() {
+		plan.BackupRetentionCount = mapBackupRetentionCount(replication, types.Int32Null())
+	}
 	response.Diagnostics.Append(response.State.Set(ctx, plan)...)
 }
 
@@ -259,6 +281,7 @@ func (f *fileStorageReplicationResource) Read(ctx context.Context, request resou
 		return
 	}
 	state = mapReplicationToPlan(replication, state)
+	state.BackupRetentionCount = mapBackupRetentionCount(replication, state.BackupRetentionCount)
 
 	diags = response.State.Set(ctx, &state)
 	response.Diagnostics.Append(diags...)
@@ -347,8 +370,24 @@ func (f *fileStorageReplicationResource) Delete(ctx context.Context, request res
 	if response.Diagnostics.HasError() {
 		return
 	}
+	// The delete API depends on the replication type, so look it up if state does not have it.
+	if state.ReplicationType.ValueString() == "" || state.ReplicationVolumeId.ValueString() == "" {
+		replication, err := f.client.GetVolumeReplication(ctx, state.ReplicationId.ValueString(), state.VolumeId.ValueString())
+		if err != nil {
+			if strings.HasPrefix(err.Error(), "404") {
+				return
+			}
+			detail := client.GetDetailFromError(err)
+			response.Diagnostics.AddError(
+				"Error Delete Replication",
+				"Could not read Replication before delete, unexpected error : "+err.Error()+"\nReason: "+detail)
+			return
+		}
+		state = mapReplicationToPlan(replication, state)
+	}
+
 	f.client.Config.Region = state.ReplicationVolumeZone.ValueString()
-	if state.ReplicationType == types.StringValue("backup") {
+	if state.ReplicationType.ValueString() == Backup {
 		err = f.client.DeleteVolume(ctx, state.ReplicationVolumeId.ValueString())
 
 	} else {
@@ -379,7 +418,84 @@ func mapReplicationToPlan(replication *scpfilestorage.ReplicationShowResponseV1D
 	plan.ReplicationStatus = types.StringValue(replication.ReplicationStatus)
 	plan.VolumeId = types.StringValue(replication.SourceVolumeId)
 
+	// ImportState cannot set these, so fill them from the server only when they are missing.
+	// Values from configuration are kept to stay consistent with the plan.
+	if plan.ReplicationType.ValueString() == "" {
+		plan.ReplicationType = types.StringValue(replication.ReplicationType)
+	}
+	if plan.Zone.ValueString() == "" {
+		plan.Zone = types.StringValue(replication.ReplicationVolumeZone)
+	}
+
 	return plan
+}
+
+// mapBackupRetentionCount returns the server value, or current if the server does not report one.
+func mapBackupRetentionCount(replication *scpfilestorage.ReplicationShowResponseV1Dot2, current types.Int32) types.Int32 {
+	if v := replication.BackupRetentionCount.Get(); v != nil {
+		return types.Int32Value(*v)
+	}
+	return current
+}
+
+// The server can answer 400 for a while right after a replication is created.
+// Creation polling treats it as pending for this long before failing with the original error.
+const replicationCreateGracePeriod = 5 * time.Minute
+
+// Allows enough nil polling results to cover replicationCreateGracePeriod (the default 20 is about 3 minutes).
+const replicationCreateNotFoundChecks = 40
+
+func waitForReplicationCreated(ctx context.Context, fileStorageClient *filestorage.Client, params map[string]string, targetStates []string) (*scpfilestorage.ReplicationShowResponseV1Dot2, error) {
+	var response *scpfilestorage.ReplicationShowResponseV1Dot2
+	getReplication := func() (*scpfilestorage.ReplicationShowResponseV1Dot2, error) {
+		replication, err := fileStorageClient.GetVolumeReplication(ctx, params[ReplicationId], params[VolumeId])
+		if err == nil {
+			response = replication
+		}
+		return replication, err
+	}
+	refresh := newReplicationCreateRefreshFunc(getReplication, params, replicationCreateGracePeriod, time.Now)
+	_, err := newReplicationCreateStateConf(refresh, targetStates).WaitForStateContext(ctx)
+	return response, err
+}
+
+// newReplicationCreateStateConf uses the same timing as client.WaitForStatus defaults,
+// with a larger NotFoundChecks so that replicationCreateGracePeriod is not cut short.
+// The refresh function already absorbs transient errors, so no consecutive error wrapper is needed.
+func newReplicationCreateStateConf(refresh retry.StateRefreshFunc, targetStates []string) *retry.StateChangeConf {
+	return &retry.StateChangeConf{
+		Pending:        []string{},
+		Target:         targetStates,
+		Refresh:        refresh,
+		Timeout:        client.DefaultTimeout,
+		Delay:          2 * time.Second,
+		MinTimeout:     3 * time.Second,
+		NotFoundChecks: replicationCreateNotFoundChecks,
+	}
+}
+
+func newReplicationCreateRefreshFunc(getReplication func() (*scpfilestorage.ReplicationShowResponseV1Dot2, error), params map[string]string, gracePeriod time.Duration, now func() time.Time) retry.StateRefreshFunc {
+	var badRequestSince time.Time
+	return func() (interface{}, string, error) {
+		replication, err := getReplication()
+		if err != nil {
+			if client.IsTransientError(err) {
+				return nil, "", nil
+			}
+			if strings.HasPrefix(err.Error(), "400") {
+				if badRequestSince.IsZero() {
+					badRequestSince = now()
+				}
+				if now().Sub(badRequestSince) < gracePeriod {
+					return nil, "", nil
+				}
+				return nil, "", fmt.Errorf("%s (still returned after %s)\nReason: %s", err.Error(), gracePeriod, client.GetDetailFromError(err))
+			}
+			return nil, "", err
+		}
+		badRequestSince = time.Time{}
+		return replication, getCurrentStatus(params, replication), nil
+	}
 }
 
 func waitForReplicationStatus(ctx context.Context, fileStorageClient *filestorage.Client, params map[string]string, pendingStates []string, targetStates []string) (*scpfilestorage.ReplicationShowResponseV1Dot2, error) {
@@ -412,12 +528,26 @@ func getCurrentStatus(params map[string]string, replication *scpfilestorage.Repl
 
 func (r *fileStorageReplicationResource) ImportState(ctx context.Context,
 	req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	parts := strings.Split(req.ID, "/")
-	if len(parts) != 2 {
-		resp.Diagnostics.AddError("Invalid ID format",
-			"Expected format: replication_id/volume_id")
+	replicationId, volumeId, name, err := parseReplicationImportID(req.ID)
+	if err != nil {
+		resp.Diagnostics.AddError("Invalid Import ID", err.Error())
 		return
 	}
-	resp.State.SetAttribute(ctx, path.Root("replication_id"), parts[0])
-	resp.State.SetAttribute(ctx, path.Root("volume_id"), parts[1])
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("replication_id"), replicationId)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("volume_id"), volumeId)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("name"), name)...)
+}
+
+// parseReplicationImportID parses "<replication_id>,<volume_id>,<name>".
+// The name is required because the server returns it with a unique suffix (replication_volume_name).
+func parseReplicationImportID(id string) (string, string, string, error) {
+	const format = "Import ID must be in the format: <replication_id>,<volume_id>,<name>"
+	if strings.Contains(id, "/") {
+		return "", "", "", fmt.Errorf("%s. The previous format <replication_id>/<volume_id> is no longer supported", format)
+	}
+	parts := strings.Split(id, ",")
+	if len(parts) != 3 || parts[0] == "" || parts[1] == "" || parts[2] == "" {
+		return "", "", "", fmt.Errorf("%s", format)
+	}
+	return parts[0], parts[1], parts[2], nil
 }

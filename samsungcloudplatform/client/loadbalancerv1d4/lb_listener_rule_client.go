@@ -3,7 +3,7 @@ package loadbalancerv1d4
 import (
 	"context"
 
-	loadbalancer "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/loadbalancer/1.4"
+	loadbalancer "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/loadbalancer/1.4"
 )
 
 // SetLbListenerRule updates the routing rule for a listener.

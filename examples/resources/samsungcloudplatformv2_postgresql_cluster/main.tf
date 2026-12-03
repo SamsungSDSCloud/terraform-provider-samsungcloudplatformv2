@@ -18,4 +18,5 @@ resource "samsungcloudplatformv2_postgresql_cluster" "cluster" {
   vip_public_ip_id        = var.vip_public_ip_id
   virtual_ip_address      = var.virtual_ip_address
   service_watch_log_collection = var.service_watch_log_collection
+  local_subnet_id         = var.local_subnet_id
 }

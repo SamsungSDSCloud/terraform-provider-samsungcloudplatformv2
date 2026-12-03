@@ -123,7 +123,7 @@ Read-Only:
   - pattern: `^(ORIGINAL)$`
 - `server_category` (String) Category of the server to be backup 
   - example: 'VIRTUAL_SERVER' 
-  - pattern: `^(VIRTUAL_SERVER|GPU_SERVER)$`
+  - pattern: `^(VIRTUAL_SERVER|ACCELERATED_SERVER|GPU_SERVER)$`
 - `server_name` (String) Backup server name
 - `server_uuid` (String) Backup server UUID 
   - example: 'YOUR RESOURCE'S SERVER_UUID'

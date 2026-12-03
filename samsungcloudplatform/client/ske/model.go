@@ -1,7 +1,7 @@
 package ske
 
 import (
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/filter"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/filter"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -11,17 +11,25 @@ const ServiceType = "scp-ske"
 //------------ Cluster -------------------//
 
 type ClusterDataSourceIds struct {
-	Size              *int32          `tfsdk:"size"`
-	Page              *int32          `tfsdk:"page"`
-	Sort              types.String    `tfsdk:"sort"`
-	Name              types.String    `tfsdk:"name"`
-	Status            []types.String  `tfsdk:"status"`
-	KubernetesVersion []types.String  `tfsdk:"kubernetes_version"`
-	SubnetId          types.String    `tfsdk:"subnet_id"`
-	Region            types.String    `tfsdk:"region"` // region field 를 추가한다.
-	Filter            []filter.Filter `tfsdk:"filter"` // filter field 를 추가한다.
-	Tags              types.Map       `tfsdk:"tags"`   // tags  field 를 추가한다.
-	Ids               []types.String  `tfsdk:"ids"`
+	Size              *int32           `tfsdk:"size"`
+	Page              *int32           `tfsdk:"page"`
+	Sort              types.String     `tfsdk:"sort"`
+	Name              types.String     `tfsdk:"name"`
+	Status            []types.String   `tfsdk:"status"`
+	KubernetesVersion []types.String   `tfsdk:"kubernetes_version"`
+	SubnetId          types.String     `tfsdk:"subnet_id"`
+	Region            types.String     `tfsdk:"region"` // region field 를 추가한다.
+	Filter            []filter.Filter  `tfsdk:"filter"` // filter field 를 추가한다.
+	Tags              types.Map        `tfsdk:"tags"`   // tags  field 를 추가한다.
+	Ids               []types.String   `tfsdk:"ids"`
+	Clusters          []ClusterSummary `tfsdk:"clusters"`
+}
+
+// ClusterSummary represents a cluster item in the cluster list response (v1.7).
+type ClusterSummary struct {
+	Id                         types.String                `tfsdk:"id"`
+	Name                       types.String                `tfsdk:"name"`
+	DeletionProtectedNodepools []DeletionProtectedNodepool `tfsdk:"deletion_protected_nodepools"` // v1.7
 }
 
 type ClusterDataSource struct {
@@ -45,11 +53,11 @@ type Cluster struct {
 	PublicEndpointUrl                     types.String                           `tfsdk:"public_endpoint_url"`
 	PublicKubeconfigDownloadYn            types.String                           `tfsdk:"public_kubeconfig_download_yn"`
 	PublicEndpointAccessControlIp         types.String                           `tfsdk:"public_endpoint_access_control_ip"`
-	Vpc                                   ExternalResourceId                       `tfsdk:"vpc"`
-	Subnet                                ExternalResourceId                       `tfsdk:"subnet"`
-	Volume                                ExternalResourceId                       `tfsdk:"volume"`
-	SecurityGroupList                     []ExternalResourceId                     `tfsdk:"security_group_list"`
-	ManagedSecurityGroup                  ExternalResourceId                       `tfsdk:"managed_security_group"`
+	Vpc                                   ExternalResourceId                     `tfsdk:"vpc"`
+	Subnet                                ExternalResourceId                     `tfsdk:"subnet"`
+	Volume                                ExternalResourceId                     `tfsdk:"volume"`
+	SecurityGroupList                     []ExternalResourceId                   `tfsdk:"security_group_list"`
+	ManagedSecurityGroup                  ExternalResourceId                     `tfsdk:"managed_security_group"`
 	CreatedAt                             types.String                           `tfsdk:"created_at"`
 	CreatedBy                             types.String                           `tfsdk:"created_by"`
 	ModifiedAt                            types.String                           `tfsdk:"modified_at"`
@@ -57,6 +65,7 @@ type Cluster struct {
 	Status                                types.String                           `tfsdk:"status"`
 	ServiceWatchLoggingEnabled            types.Bool                             `tfsdk:"service_watch_logging_enabled"`
 	LinkedResources                       []LinkedResource                       `tfsdk:"linked_resources"`
+	DeletionProtectedNodepools            []DeletionProtectedNodepool            `tfsdk:"deletion_protected_nodepools"` // v1.7
 }
 
 func (m Cluster) AttributeTypes() map[string]attr.Type {
@@ -121,6 +130,13 @@ func (m Cluster) AttributeTypes() map[string]attr.Type {
 				"type": types.StringType,
 			},
 		}},
+		// v1.7
+		"deletion_protected_nodepools": types.ListType{ElemType: types.ObjectType{
+			AttrTypes: map[string]attr.Type{
+				"id":   types.StringType,
+				"name": types.StringType,
+			},
+		}},
 	}
 }
 
@@ -142,6 +158,12 @@ type ClusterResource struct {
 	LinkedResources                       types.List   `tfsdk:"linked_resources"`            // v1.6
 	//LastUpdated                           types.String                           `tfsdk:"last_updated"`
 	//Region                                types.String                           `tfsdk:"region"` // region field 를 추가한다.
+}
+
+//------------ Nodepool Deletion Protection (v1.7) -------------------//
+
+type NodepoolDeletionProtectionResource struct {
+	DeletionProtectionEnabled types.Bool `tfsdk:"deletion_protection_enabled"`
 }
 
 type ClusterKubeconfigDataSource struct {
@@ -187,8 +209,9 @@ type NodepoolDataSource struct {
 }
 
 type NodepoolDataSources struct {
-	ClusterId types.String      `tfsdk:"cluster_id"`
-	Nodepools []NodepoolSummary `tfsdk:"nodepools"`
+	ClusterId    types.String      `tfsdk:"cluster_id"`
+	NodepoolName types.String      `tfsdk:"nodepool_name"` // v1.7: partial match (contains)
+	Nodepools    []NodepoolSummary `tfsdk:"nodepools"`
 }
 
 type NodepoolnodeDataSources struct {
@@ -197,19 +220,20 @@ type NodepoolnodeDataSources struct {
 }
 
 type NodepoolSummary struct {
-	Id                  types.String      `tfsdk:"id"`
-	Name                types.String      `tfsdk:"name"`
-	AccountId           types.String      `tfsdk:"account_id"`
-	AutoRecoveryEnabled types.Bool        `tfsdk:"auto_recovery_enabled"`
-	AutoScaleEnabled    types.Bool        `tfsdk:"auto_scale_enabled"`
-	CurrentNodeCount    types.Int32       `tfsdk:"current_node_count"`
-	DesiredNodeCount    types.Int32       `tfsdk:"desired_node_count"`
-	Image               Image             `tfsdk:"image"`
-	KubernetesVersion   types.String      `tfsdk:"kubernetes_version"`
-	ServerType          ServerType        `tfsdk:"server_type"`
-	Status              types.String      `tfsdk:"status"`
-	SubnetId            types.String      `tfsdk:"subnet_id"`
-	VolumeType          VolumeTypeSummary `tfsdk:"volume_type"`
+	Id                        types.String      `tfsdk:"id"`
+	Name                      types.String      `tfsdk:"name"`
+	AccountId                 types.String      `tfsdk:"account_id"`
+	AutoRecoveryEnabled       types.Bool        `tfsdk:"auto_recovery_enabled"`
+	AutoScaleEnabled          types.Bool        `tfsdk:"auto_scale_enabled"`
+	CurrentNodeCount          types.Int32       `tfsdk:"current_node_count"`
+	DesiredNodeCount          types.Int32       `tfsdk:"desired_node_count"`
+	Image                     Image             `tfsdk:"image"`
+	KubernetesVersion         types.String      `tfsdk:"kubernetes_version"`
+	ServerType                ServerType        `tfsdk:"server_type"`
+	Status                    types.String      `tfsdk:"status"`
+	SubnetId                  types.String      `tfsdk:"subnet_id"`
+	VolumeType                VolumeTypeSummary `tfsdk:"volume_type"`
+	DeletionProtectionEnabled types.Bool        `tfsdk:"deletion_protection_enabled"` // v1.7
 }
 
 type NodeInNodepool struct {
@@ -247,41 +271,43 @@ type NodepoolResource struct {
 	PreferredIps        types.String      `tfsdk:"preferred_ips"`         // v1.5
 	SubnetId            types.String      `tfsdk:"subnet_id"`             // v1.5
 	Zone                types.String      `tfsdk:"zone"`                  // v1.5
+	DeletionProtectionEnabled types.Bool  `tfsdk:"deletion_protection_enabled"` // v1.7
 	Nodepool            types.Object      `tfsdk:"nodepool"`
 }
 
 type Nodepool struct {
-	Id                  types.String      `tfsdk:"id"`
-	Name                types.String      `tfsdk:"name"`
-	AccountId           types.String      `tfsdk:"account_id"`
-	AutoRecoveryEnabled types.Bool        `tfsdk:"auto_recovery_enabled"`
-	AutoScaleEnabled    types.Bool        `tfsdk:"auto_scale_enabled"`
-	Cluster             IdMapType         `tfsdk:"cluster"`
-	CurrentNodeCount    types.Int32       `tfsdk:"current_node_count"`
-	DesiredNodeCount    types.Int32       `tfsdk:"desired_node_count"`
-	Image               Image             `tfsdk:"image"`
-	Keypair             NameMapType       `tfsdk:"keypair"`
-	KubernetesVersion   types.String      `tfsdk:"kubernetes_version"`
-	Labels              []Label           `tfsdk:"labels"`
-	Taints              []Taint           `tfsdk:"taints"`
-	MaxNodeCount        types.Int32       `tfsdk:"max_node_count"`
-	MinNodeCount        types.Int32       `tfsdk:"min_node_count"`
-	ServerType          ServerType        `tfsdk:"server_type"`
-	Status              types.String      `tfsdk:"status"`
-	VolumeType          VolumeType        `tfsdk:"volume_type"`
-	VolumeSize          types.Int32       `tfsdk:"volume_size"`
-	CreatedAt           types.String      `tfsdk:"created_at"`
-	CreatedBy           types.String      `tfsdk:"created_by"`
-	ModifiedAt          types.String      `tfsdk:"modified_at"`
-	ModifiedBy          types.String      `tfsdk:"modified_by"`
-	ServerGroupId       types.String      `tfsdk:"server_group_id"`       // v1.1
-	AdvancedSettings    *AdvancedSettings `tfsdk:"advanced_settings"`     // v1.1
-	LinkedResources     []LinkedResource  `tfsdk:"linked_resources"`      // v1.3
-	VolumeMaxIops       *int32            `tfsdk:"volume_max_iops"`       // v1.4
-	VolumeMaxThroughput *int32            `tfsdk:"volume_max_throughput"` // v1.4
-	PreferredIps        types.String      `tfsdk:"preferred_ips"`         // v1.5
-	SubnetId            types.String      `tfsdk:"subnet_id"`             // v1.5
-	Zone                types.String      `tfsdk:"zone"`                  // v1.5
+	Id                        types.String      `tfsdk:"id"`
+	Name                      types.String      `tfsdk:"name"`
+	AccountId                 types.String      `tfsdk:"account_id"`
+	AutoRecoveryEnabled       types.Bool        `tfsdk:"auto_recovery_enabled"`
+	AutoScaleEnabled          types.Bool        `tfsdk:"auto_scale_enabled"`
+	Cluster                   IdMapType         `tfsdk:"cluster"`
+	CurrentNodeCount          types.Int32       `tfsdk:"current_node_count"`
+	DesiredNodeCount          types.Int32       `tfsdk:"desired_node_count"`
+	Image                     Image             `tfsdk:"image"`
+	Keypair                   NameMapType       `tfsdk:"keypair"`
+	KubernetesVersion         types.String      `tfsdk:"kubernetes_version"`
+	Labels                    []Label           `tfsdk:"labels"`
+	Taints                    []Taint           `tfsdk:"taints"`
+	MaxNodeCount              types.Int32       `tfsdk:"max_node_count"`
+	MinNodeCount              types.Int32       `tfsdk:"min_node_count"`
+	ServerType                ServerType        `tfsdk:"server_type"`
+	Status                    types.String      `tfsdk:"status"`
+	VolumeType                VolumeType        `tfsdk:"volume_type"`
+	VolumeSize                types.Int32       `tfsdk:"volume_size"`
+	CreatedAt                 types.String      `tfsdk:"created_at"`
+	CreatedBy                 types.String      `tfsdk:"created_by"`
+	ModifiedAt                types.String      `tfsdk:"modified_at"`
+	ModifiedBy                types.String      `tfsdk:"modified_by"`
+	ServerGroupId             types.String      `tfsdk:"server_group_id"`             // v1.1
+	AdvancedSettings          *AdvancedSettings `tfsdk:"advanced_settings"`           // v1.1
+	LinkedResources           []LinkedResource  `tfsdk:"linked_resources"`            // v1.3
+	VolumeMaxIops             *int32            `tfsdk:"volume_max_iops"`             // v1.4
+	VolumeMaxThroughput       *int32            `tfsdk:"volume_max_throughput"`       // v1.4
+	PreferredIps              types.String      `tfsdk:"preferred_ips"`               // v1.5
+	SubnetId                  types.String      `tfsdk:"subnet_id"`                   // v1.5
+	Zone                      types.String      `tfsdk:"zone"`                        // v1.5
+	DeletionProtectionEnabled types.Bool        `tfsdk:"deletion_protection_enabled"` // v1.7
 }
 
 func (m Nodepool) AttributeTypes() map[string]attr.Type {
@@ -373,6 +399,8 @@ func (m Nodepool) AttributeTypes() map[string]attr.Type {
 		"preferred_ips":         types.StringType,
 		"subnet_id":             types.StringType,
 		"zone":                  types.StringType,
+		// v1.7
+		"deletion_protection_enabled": types.BoolType,
 	}
 }
 
@@ -406,4 +434,12 @@ type NodepoolImageSummary struct {
 
 type NodepoolImageVolume struct {
 	VolumeSize types.Int64 `tfsdk:"volume_size"`
+}
+
+//------------ Nodepool Check Duplication -------------------//
+
+type NodepoolCheckDuplicationDataSource struct {
+	ClusterId    types.String `tfsdk:"cluster_id"`
+	Name         types.String `tfsdk:"name"`
+	IsDuplicated types.Bool   `tfsdk:"is_duplicated"`
 }

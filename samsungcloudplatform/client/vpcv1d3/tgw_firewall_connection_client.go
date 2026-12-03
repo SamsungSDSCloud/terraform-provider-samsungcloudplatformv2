@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	scpvpc "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/vpc/1.3"
+	scpvpc "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/vpc/1.3"
 )
 
 func (client *Client) CreateTransitGatewayFirewallConnection(ctx context.Context, transitGatewayId string) (*scpvpc.TransitGatewayFirewallConnectionCreateResponse, *http.Response, error) {

@@ -1,14 +1,23 @@
 output "job_id" {
   description = "Job ID"
-  value       = samsungcloudplatformv2_cloudcontrol_baseline_assignment.baseline_assignment.job_id
+  value       = {
+    ou      = samsungcloudplatformv2_cloudcontrol_baseline_assignment.ou.job_id
+    account = samsungcloudplatformv2_cloudcontrol_baseline_assignment.account.job_id
+  }
 }
 
 output "resource_id" {
   description = "Resource ID"
-  value       = samsungcloudplatformv2_cloudcontrol_baseline_assignment.baseline_assignment.assignment_id
+  value       = {
+    ou      = samsungcloudplatformv2_cloudcontrol_baseline_assignment.ou.assignment_id
+    account = samsungcloudplatformv2_cloudcontrol_baseline_assignment.account.assignment_id
+  }
 }
 
 output "resource_type" {
   description = "Resource Type"
-  value       = samsungcloudplatformv2_cloudcontrol_baseline_assignment.baseline_assignment.resource_type
+  value       = {
+    ou      = samsungcloudplatformv2_cloudcontrol_baseline_assignment.ou.resource_type
+    account = samsungcloudplatformv2_cloudcontrol_baseline_assignment.account.resource_type
+  }
 }

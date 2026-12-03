@@ -99,7 +99,7 @@ Optional:
   - example: YOUR RESOURCE'S ID
 - `layer_type` (String) The layer type of the Load Balancer.
   - example : L7
-  - pattern : L4 | L7
+  - pattern : L4 | L4_DSR | L7
 - `listener_count` (Number) The number of listeners attached to the LoadBalancer.
   - example : 2
 - `name` (String) The name of the LoadBalancer.

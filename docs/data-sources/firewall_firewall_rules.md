@@ -22,7 +22,7 @@ data "samsungcloudplatformv2_firewall_firewall_rules" "ids" {
 
 
 output "ids" {
-  value = data.samsungcloudplatformv2_firewall_firewall_rules.ids.ids
+  value = data.samsungcloudplatformv2_firewall_firewall_rules.ids.firewall_rules
 }
 
 

@@ -10,13 +10,14 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/ske"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/service/ske/converter"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/ske"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/service/ske/converter"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -123,6 +124,15 @@ func (r *skeNodepoolResource) Schema(_ context.Context, _ resource.SchemaRequest
 				Optional:            true,
 				Description:         "Custom Image ID\n  - example: 10a599e031e749b7b260868f441e862b",
 				MarkdownDescription: "Custom Image ID\n  - example: 10a599e031e749b7b260868f441e862b",
+			},
+			"deletion_protection_enabled": schema.BoolAttribute{
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
+				},
+				Description:         "Node Pool Deletion Protection Enabled\n  - example: true",
+				MarkdownDescription: "Node Pool Deletion Protection Enabled\n  - example: true",
 			},
 			"desired_node_count": schema.Int32Attribute{
 				Optional:            true,
@@ -563,6 +573,11 @@ func (r *skeNodepoolResource) Schema(_ context.Context, _ resource.SchemaRequest
 						Description:         "Availability zone\n  - example: kr-west1-a",
 						MarkdownDescription: "Availability zone\n  - example: kr-west1-a",
 					},
+					"deletion_protection_enabled": schema.BoolAttribute{
+						Computed:            true,
+						Description:         "Node Pool Deletion Protection Enabled\n  - example: true",
+						MarkdownDescription: "Node Pool Deletion Protection Enabled\n  - example: true",
+					},
 				},
 				Computed:            true,
 				Description:         "Nodepool\n - example: https://registry.terraform.io/providers/SamsungSDSCloud/samsungcloudplatformv2/latest/docs/resources/ske_nodepool#nested-schema-for-nodepool",
@@ -809,6 +824,7 @@ func (r *skeNodepoolResource) Read(ctx context.Context, req resource.ReadRequest
 		state.PreferredIps = nodepoolModel.PreferredIps
 		state.SubnetId = nodepoolModel.SubnetId
 		state.Zone = nodepoolModel.Zone
+		state.DeletionProtectionEnabled = nodepoolModel.DeletionProtectionEnabled
 	} else {
 		refreshNodepoolRootFields(&state, nodepoolModel)
 	}
@@ -923,6 +939,20 @@ func (r *skeNodepoolResource) Update(ctx context.Context, req resource.UpdateReq
 			}
 		}
 
+		if !state.DeletionProtectionEnabled.Equal(plan.DeletionProtectionEnabled) {
+			_, _, err := r.client.UpdateNodepoolDeletionProtection(ctx, plan.Id.ValueString(), ske.NodepoolDeletionProtectionResource{
+				DeletionProtectionEnabled: plan.DeletionProtectionEnabled,
+			})
+			if err != nil {
+				detail := client.GetDetailFromError(err)
+				resp.Diagnostics.AddError(
+					"Error Updating Nodepool Deletion Protection",
+					"Could not update nodepool deletion protection, unexpected error: "+err.Error()+"\nReason: "+detail,
+				)
+				return
+			}
+		}
+
 		if (plan.IsAutoScale.ValueBool() && (!state.MinNodeCount.Equal(plan.MinNodeCount) || !state.MaxNodeCount.Equal(plan.MaxNodeCount))) ||
 			(!plan.IsAutoScale.ValueBool() && !state.DesiredNodeCount.Equal(plan.DesiredNodeCount)) ||
 			!state.IsAutoScale.Equal(plan.IsAutoScale) ||
@@ -1002,6 +1032,7 @@ func refreshNodepoolRootFields(state *ske.NodepoolResource, m ske.Nodepool) {
 	state.VolumeTypeName = m.VolumeType.Name
 	state.SubnetId = m.SubnetId
 	state.Zone = m.Zone
+	state.DeletionProtectionEnabled = m.DeletionProtectionEnabled
 
 	// Only the counts used by the scaling mode are set by the user; the others
 	// are filled on apply (see fillUnconfiguredNodeCounts).
@@ -1089,6 +1120,7 @@ type nodepoolPlanAttributes struct {
 	Taints            types.List
 	LinkedResources   types.List
 	Nodepool          types.Object
+	DeletionProtectionEnabled types.Bool
 }
 
 func getNodepoolPlanAttributes(ctx context.Context, get func(context.Context, path.Path, interface{}) diag.Diagnostics) (nodepoolPlanAttributes, diag.Diagnostics) {
@@ -1105,6 +1137,7 @@ func getNodepoolPlanAttributes(ctx context.Context, get func(context.Context, pa
 	diags.Append(get(ctx, path.Root("taints"), &a.Taints)...)
 	diags.Append(get(ctx, path.Root("linked_resources"), &a.LinkedResources)...)
 	diags.Append(get(ctx, path.Root("nodepool"), &a.Nodepool)...)
+	diags.Append(get(ctx, path.Root("deletion_protection_enabled"), &a.DeletionProtectionEnabled)...)
 	return a, diags
 }
 
@@ -1169,7 +1202,8 @@ func configuredAttributeChanged(ctx context.Context, req resource.ModifyPlanRequ
 		return false, diags
 	}
 	if p, ok := plan.(types.String); ok {
-		return !sameOptionalString(p, state.(types.String)), diags
+		s, ok := state.(types.String)
+		return !ok || !sameOptionalString(p, s), diags
 	}
 	return !plan.Equal(state), diags
 }
@@ -1180,12 +1214,9 @@ func isFullyKnown(ctx context.Context, v attr.Value) bool {
 	return err == nil && tfValue.IsFullyKnown()
 }
 
-// nodepoolNestedVolatile lists nested nodepool fields an update can change; they stay unknown.
-// Every nested field must be in this list or in nodepoolNestedKeep (checked by tests).
-var nodepoolNestedVolatile = []string{"status", "current_node_count", "modified_at", "modified_by"}
-
 // nodepoolNestedKeep reports, per nested nodepool field, whether the state value is kept:
 // fields fixed at creation always, fields that mirror an input while the input is unchanged.
+// Fields not listed stay unknown; tests require each of them to be listed as volatile.
 // An unknown input never equals the state, so fields that depend on it stay unknown.
 func nodepoolNestedKeep(plan, state nodepoolPlanAttributes) map[string]bool {
 	versionUnchanged := plan.KubernetesVersion.Equal(state.KubernetesVersion)
@@ -1216,6 +1247,7 @@ func nodepoolNestedKeep(plan, state nodepoolPlanAttributes) map[string]bool {
 		"taints":                plan.Taints.Equal(state.Taints),
 		"linked_resources":      plan.LinkedResources.Equal(state.LinkedResources),
 		"preferred_ips":         plan.PreferredIps.Equal(state.PreferredIps),
+		"deletion_protection_enabled": plan.DeletionProtectionEnabled.Equal(state.DeletionProtectionEnabled),
 		"auto_recovery_enabled": plan.IsAutoRecovery.Equal(state.IsAutoRecovery),
 		"auto_scale_enabled":    plan.IsAutoScale.Equal(state.IsAutoScale),
 		// desired_node_count also changes with auto scale
@@ -1259,6 +1291,9 @@ func (r *skeNodepoolResource) ModifyPlan(ctx context.Context, req resource.Modif
 			useStateIfUnconfigured(&plan.MaxNodeCount, state.MaxNodeCount, config.MaxNodeCount)
 		}
 	}
+
+	// Keep the server value when deletion protection is not set in the configuration.
+	useStateIfUnconfigured(&plan.DeletionProtectionEnabled, state.DeletionProtectionEnabled, config.DeletionProtectionEnabled)
 
 	if canPinNestedObject(plan.Nodepool, state.Nodepool) {
 		keep := nodepoolNestedKeep(plan, state)

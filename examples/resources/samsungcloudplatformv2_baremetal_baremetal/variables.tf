@@ -33,9 +33,16 @@ variable "region_id" {
   default = "ENTER YOUR RESOURCE'S REGION_ID"
 }
 
-variable "subnet_id" {
+variable "server_role" {
   type    = string
-  default = "ENTER YOUR RESOURCE'S SUBNET_ID"
+  default = "bm_standard"
+}
+
+variable "subnets" {
+  type = map(string)
+  default = {
+    srv-v = "8383d53ecf8e48389be0fb4f4baf3e07"
+  }
 }
 
 variable "use_placement_group" {
@@ -49,28 +56,37 @@ variable "vpc_id" {
 }
 
 variable "server_details" {
-  type = list(object({
-    bare_metal_local_subnet_id         = optional(string)
-    bare_metal_local_subnet_ip_address = optional(string)
-    bare_metal_server_name             = string
-    ip_address                         = optional(string)
-    nat_enabled                        = bool
-    public_ip_address_id               = string
-    server_type_id                     = string
-    state                              = optional(string)
-    zone                               = string
+  type = map(object({
+    server_type_id = string
+    zone           = string
+    state          = optional(string)
+    subnet_ips = map(object({
+      ip_address           = optional(string)
+      nat_enabled          = optional(bool)
+      public_ip_address_id = optional(string)
+    }))
+    local_disk_type = optional(string)
+    local_disk_partitions = optional(list(object({
+      mount_point    = string
+      partition_name = optional(string)
+      partition_size = number
+      partition_type = string
+    })))
   }))
-  default = [{
-    bare_metal_local_subnet_id         = "ENTER YOUR RESOURCE'S BARE_METAL_LOCAL_SUBNET_ID"
-    bare_metal_local_subnet_ip_address = ""
-    bare_metal_server_name             = "terraform-test01"
-    ip_address                         = "192.168.1.3"
-    nat_enabled                        = false
-    public_ip_address_id               = "ENTER YOUR RESOURCE'S PUBLIC_IP_ADDRESS_ID"
-    server_type_id                     = "ENTER YOUR RESOURCE'S SERVER_TYPE_ID"
-    state                              = "RUNNING"
-    zone                               = "kr-west1-a"
-  }]
+  default = {
+    terraform-test01 = {
+      server_type_id = "ENTER YOUR RESOURCE'S SERVER_TYPE_ID"
+      state          = "RUNNING"
+      subnet_ips = {
+        srv-v = {
+          ip_address           = "192.168.1.3"
+          nat_enabled          = false
+          public_ip_address_id = "ENTER YOUR RESOURCE'S PUBLIC_IP_ADDRESS_ID"
+        }
+      }
+      zone = "kr-west1-a"
+    }
+  }
 }
 
 variable "tags" {

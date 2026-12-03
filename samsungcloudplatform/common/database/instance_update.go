@@ -13,18 +13,23 @@ type InstanceUpdatePlan struct {
 }
 
 // PlanInstanceUpdate classifies desiredIt against currentIt by identity (Name):
-//   - a desired instance whose Name is null/unknown/empty has no prior identity and is a
-//     new addition;
+//   - a desired instance whose Name is null/unknown/empty or not in currentIt has no
+//     prior identity and is a new addition;
 //   - a current instance whose Name never appears in desiredIt is a removal.
 //
 // It mirrors PlanBlockStorageUpdate. Callers that only support scaling up (the DB
 // AddInstances API) use Adds and may ignore Removed.
 func PlanInstanceUpdate(currentIt, desiredIt []Instance) InstanceUpdatePlan {
 	var plan InstanceUpdatePlan
+	existing := make(map[string]bool, len(currentIt))
+	for _, c := range currentIt {
+		existing[c.Name.ValueString()] = true
+	}
 	seen := make(map[string]bool, len(desiredIt))
 	for _, d := range desiredIt {
 		name := d.Name.ValueString()
-		if d.Name.IsNull() || d.Name.IsUnknown() || name == "" {
+		// A name that is not in the current list has no prior identity either.
+		if d.Name.IsNull() || d.Name.IsUnknown() || name == "" || !existing[name] {
 			plan.Adds = append(plan.Adds, d)
 			continue
 		}

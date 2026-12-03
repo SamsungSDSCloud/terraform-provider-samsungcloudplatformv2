@@ -1,12 +1,9 @@
 package postgresql
 
 import (
-	"context"
-
-	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
 )
 
 const ServiceType = "scp-postgresql"
@@ -42,6 +39,7 @@ type ClusterResource struct {
 	OriginClusterId           types.String       `tfsdk:"origin_cluster_id"`
 	ServiceState              types.String       `tfsdk:"service_state"`
 	SubnetId                  types.String       `tfsdk:"subnet_id"`
+	LocalSubnetId             types.String       `tfsdk:"local_subnet_id"`
 	Tags                      types.Map          `tfsdk:"tags"`
 	Timezone                  types.String       `tfsdk:"timezone"`
 	VipPublicIpId             types.String       `tfsdk:"vip_public_ip_id"`
@@ -102,6 +100,7 @@ type ClusterDetail struct {
 	AccountId                 types.String             `tfsdk:"account_id"`
 	AllowableIpAddresses      types.Set                `tfsdk:"allowable_ip_addresses"`
 	DbaasEngine               types.String             `tfsdk:"dbaas_engine"`
+	DbaasEngineVersionName    types.String             `tfsdk:"dbaas_engine_version_name"`
 	NatEnabled                types.Bool               `tfsdk:"nat_enabled"`
 	HaEnabled                 types.Bool               `tfsdk:"ha_enabled"`
 	Id                        types.String             `tfsdk:"id"`
@@ -112,13 +111,16 @@ type ClusterDetail struct {
 	MaintenanceOption         *MaintenanceOption       `tfsdk:"maintenance_option"`
 	Name                      types.String             `tfsdk:"name"`
 	OriginClusterId           types.String             `tfsdk:"origin_cluster_id"`
+	ProductImageType          types.String             `tfsdk:"product_image_type"`
 	ProductType               types.String             `tfsdk:"product_type"`
 	Replicas                  types.Set                `tfsdk:"replicas"`
 	RoleType                  types.String             `tfsdk:"role_type"`
 	ServiceState              types.String             `tfsdk:"service_state"`
 	SoftwareVersion           types.String             `tfsdk:"software_version"`
 	SubnetId                  types.String             `tfsdk:"subnet_id"`
+	LocalSubnetId             types.String             `tfsdk:"local_subnet_id"`
 	Timezone                  types.String             `tfsdk:"timezone"`
+	VipPublicIpAddress        types.String             `tfsdk:"vip_public_ip_address"`
 	VipPublicIpId             types.String             `tfsdk:"vip_public_ip_id"`
 	VirtualIpAddress          types.String             `tfsdk:"virtual_ip_address"`
 	CreatedAt                 types.String             `tfsdk:"created_at"`
@@ -126,13 +128,6 @@ type ClusterDetail struct {
 	ModifiedAt                types.String             `tfsdk:"modified_at"`
 	ModifiedBy                types.String             `tfsdk:"modified_by"`
 	ServiceWatchLogCollection types.Bool               `tfsdk:"service_watch_log_collection"`
-}
-
-// -------------------- Handler -------------------- //
-
-type UpdateHandler struct {
-	Fields  []string
-	Handler func(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) error
 }
 
 // --------------- Engine Version ------------ //

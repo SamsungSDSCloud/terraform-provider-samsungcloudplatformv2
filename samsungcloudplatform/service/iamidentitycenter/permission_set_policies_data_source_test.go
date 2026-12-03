@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	sdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/iam-identity-center/1.6"
+	sdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/iam-identity-center/1.6"
 )
 
 func TestInlinePolicyDocumentUnset(t *testing.T) {

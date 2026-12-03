@@ -1,6 +1,6 @@
 variable "allowable_ip_addresses" {
   type    = set(string)
-  default = ["192.168.10.1/32"]
+  default = ["192.168.1.1/32"]
 }
 
 variable "dbaas_engine_version_id" {
@@ -10,7 +10,7 @@ variable "dbaas_engine_version_id" {
 
 variable "ha_enabled" {
   type    = bool
-  default = false
+  default = true
 }
 
 variable "nat_enabled" {
@@ -42,9 +42,9 @@ variable "init_config_option" {
     }
     database_encoding      = "UTF-8"
     database_locale        = "C"
-    database_name          = "terra"
+    database_name          = "phuonghnc"
     database_port          = 2866
-    database_user_name     = "terraformtest"
+    database_user_name     = "phuonghnc"
     database_user_password = "ENTER YOUR RESOURCE'S DATABASE_USER_PASSWORD"
   }
 }
@@ -54,12 +54,18 @@ variable "instance_groups" {
     role_type        = string
     server_type_name = string
     block_storage_groups = list(object({
-      role_type   = string
-      volume_type = string
-      size_gb     = number
+      role_type      = string
+      volume_type    = string
+      size_gb        = number
+      max_iops       = optional(number)
+      max_throughput = optional(number)
     }))
     instances = list(object({
-      role_type = string
+      role_type          = string
+      zone_name          = optional(string)
+      local_ip_address   = optional(string)
+      service_ip_address = optional(string)
+      public_ip_id       = optional(string)
     }))
   }))
   default = [{
@@ -68,26 +74,37 @@ variable "instance_groups" {
       size_gb     = 104
       volume_type = "SSD"
       }, {
-      role_type   = "DATA"
-      size_gb     = 16
-      volume_type = "SSD"
+      max_iops       = 5000
+      max_throughput = 500
+      role_type      = "DATA"
+      size_gb        = 16
+      volume_type    = "SSD_Provisioned"
     }]
     instances = [{
       role_type = "ACTIVE"
+      zone_name = "kr-west1-y"
+      }, {
+      role_type = "STANDBY"
+      zone_name = "kr-west1-y"
     }]
-    role_type        = "ACTIVE"
+    role_type        = "ACTIVE_STANDBY"
     server_type_name = "db1v2m4"
   }]
 }
 
+variable "local_subnet_id" {
+  type    = string
+  default = "ENTER YOUR RESOURCE'S LOCAL_SUBNET_ID"
+}
+
 variable "instance_name_prefix" {
   type    = string
-  default = "terratesta"
+  default = "phuonghnc"
 }
 
 variable "name" {
   type    = string
-  default = "terratesta"
+  default = "phuonghnc"
 }
 
 variable "subnet_id" {
@@ -132,11 +149,8 @@ variable "service_state" {
 }
 
 variable "tags" {
-  type = map(string)
-  default = {
-    key  = "value"
-    key2 = "value2"
-  }
+  type    = map(string)
+  default = {}
 }
 
 variable "service_watch_log_collection" {

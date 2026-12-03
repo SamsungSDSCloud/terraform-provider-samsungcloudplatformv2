@@ -27,4 +27,5 @@ resource "samsungcloudplatformv2_ske_nodepool" "nodepool" {
   preferred_ips = var.preferred_ips
   subnet_id = var.subnet_id
   zone = var.zone
+  deletion_protection_enabled = var.deletion_protection_enabled
 }

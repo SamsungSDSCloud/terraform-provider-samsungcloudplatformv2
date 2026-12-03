@@ -2,12 +2,12 @@
 page_title: "samsungcloudplatformv2_ske_cluster_deletion_protection Data Source - samsungcloudplatformv2"
 subcategory: Kubernetes Engine
 description: |-
-  Gets the deletion protection status of an SKE cluster.
+  Gets the deletion protection status of an SKE cluster. (Deprecated) Use the deletion_protection_enabled attribute of the samsungcloudplatformv2_ske_cluster data source instead. This data source will be removed in a future release.
 ---
 
 # samsungcloudplatformv2_ske_cluster_deletion_protection (Data Source)
 
-Gets the deletion protection status of an SKE cluster.
+Gets the deletion protection status of an SKE cluster. **(Deprecated)** Use the `deletion_protection_enabled` attribute of the `samsungcloudplatformv2_ske_cluster` data source instead. This data source will be removed in a future release.
 
 
 

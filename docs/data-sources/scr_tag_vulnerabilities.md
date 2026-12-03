@@ -1,6 +1,6 @@
 ---
 page_title: "samsungcloudplatformv2_scr_tag_vulnerabilities Data Source - samsungcloudplatformv2"
-subcategory: Container Registry
+subcategory: samsungcloudplatformv2_scr_tag_vulnerabilities
 description: |-
   Get a list of vulnerabilities (CVEs) for a specific tag in a Container Registry.
 ---

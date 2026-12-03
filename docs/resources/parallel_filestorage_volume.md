@@ -1,13 +1,15 @@
 ---
 page_title: "samsungcloudplatformv2_parallel_filestorage_volume Resource - samsungcloudplatformv2"
-subcategory: Parallel File Storage Volume
+subcategory: samsungcloudplatformv2_parallel_filestorage_volume
 description: |-
-  
+  Manages a Parallel File Storage Volume on Samsung Cloud Platform.
+  Access rules are managed with the separate samsungcloudplatformv2_parallel_filestorage_access_rule resource.
 ---
 
 # samsungcloudplatformv2_parallel_filestorage_volume (Resource)
 
-
+Manages a Parallel File Storage Volume on Samsung Cloud Platform.
+Access rules are managed with the separate `samsungcloudplatformv2_parallel_filestorage_access_rule` resource.
 
 ## Example Usage
 
@@ -18,10 +20,11 @@ provider "samsungcloudplatformv2" {
 resource "samsungcloudplatformv2_parallel_filestorage_volume" "volume" {
   name = var.name
   capacity_tb = var.capacity_tb
+  type_name = var.type_name
   tags = var.tags
   zone = var.zone
-  access_rules = var.access_rules
 }
+
 
 output "volume_output" {
   value = samsungcloudplatformv2_parallel_filestorage_volume.volume
@@ -37,17 +40,14 @@ variable "capacity_tb" {
   default = 100
 }
 
+variable "type_name" {
+  type    = string
+  default = "SSD_IB"
+}
+
 variable "zone" {
   type    = string
   default = "kr-west1-a"
-}
-
-variable "access_rules" {
-  type = list(object({
-    object_type = string,
-    object_id   = string
-  }))
-  default = []
 }
 
 variable "tags" {
@@ -72,11 +72,12 @@ variable "tags" {
   - maxLength: 21  
   - minLength: 3  
   - pattern: `^[a-z]([a-z0-9_]){2,20}$`
+- `type_name` (String) Volume Type Name 
+  - example : 'SSD_IB'
 - `zone` (String) Zone
 
 ### Optional
 
-- `access_rules` (Attributes Set) Object of AccessRule (see [below for nested schema](#nestedatt--access_rules))
 - `tags` (Map of String) A map of key-value pairs representing tags for the resource.
   - Keys must be a maximum of 128 characters.
   - Values must be a maximum of 256 characters.
@@ -90,13 +91,3 @@ variable "tags" {
 - `id` (String) Identifier of the resource.
 - `name_uuid` (String) Actual Volume Name on the server (may include a unique suffix appended by the server).
 - `state` (String) Volume State
-
-<a id="nestedatt--access_rules"></a>
-### Nested Schema for `access_rules`
-
-Optional:
-
-- `object_id` (String) Object Id 
-  - example: YOUR RESOURCE'S OBJECT_ID
-- `object_type` (String) Object Type  - example : 'VM' 
-  - pattern: `^(VM|BM|GPU|GPU_NODE|ENDPOINT)$`

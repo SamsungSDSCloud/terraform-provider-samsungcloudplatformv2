@@ -3,12 +3,13 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
 )
 
@@ -196,6 +197,66 @@ func GetDetailFromError(err error) string {
 					details = append(details, s)
 				}
 			}
+		}
+	}
+
+	return strings.Join(details, ", ")
+}
+
+func GetCodeDetailFromError(err error) string {
+	var data map[string]interface{}
+
+	// Find *scpsdk.GenericOpenAPIError via errors.As so wrapped errors are handled too.
+	var genericErr *scpsdk.GenericOpenAPIError
+	if !errors.As(err, &genericErr) {
+		// If the error is not of type *scpsdk.GenericOpenAPIError, return a generic error message
+		return "Unknown error: " + err.Error()
+	}
+
+	body := genericErr.Body()
+	if err := json.Unmarshal(body, &data); err != nil {
+		return "Error parsing error body: " + err.Error()
+	}
+
+	var details []string
+	errors, ok := data["errors"].([]interface{})
+	if !ok {
+		return "Invalid error data"
+	}
+
+	for _, err := range errors {
+		errorMap, ok := err.(map[string]interface{})
+		if !ok {
+			continue
+		}
+
+		// code (optional)
+		code, _ := errorMap["code"].(string)
+
+		// detail — string or []string, same handling as GetDetailFromError
+		var detailParts []string
+		detail, ok := errorMap["detail"]
+		if !ok {
+			continue
+		}
+		switch detail := detail.(type) {
+		case string:
+			detailParts = append(detailParts, detail)
+		case []interface{}:
+			for _, d := range detail {
+				if s, ok := d.(string); ok {
+					detailParts = append(detailParts, s)
+				}
+			}
+		}
+
+		switch {
+		case code != "" && len(detailParts) > 0:
+			details = append(details, "["+code+"] "+strings.Join(detailParts, ", "))
+		case code != "":
+			details = append(details, "["+code+"]")
+		case len(detailParts) > 0:
+			details = append(details, strings.Join(detailParts, ", "))
 		}
 	}
 

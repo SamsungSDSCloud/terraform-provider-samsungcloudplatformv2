@@ -50,14 +50,18 @@ variable "favorite_enabled" {
  - maxLength: 512
 - `name_like` (String) Wildcard search for dashboard names.
  - example : Production
+- `namespace_code` (String) Namespace code used to filter dashboards.
 - `service_code` (String) Associated service code.
  - example : scp-compute
+- `source_account_id` (String) Source account ID to query as a monitoring account (Cross Account). If omitted, the current account is queried.
+ - minLength: 1
+ - maxLength: 64
 - `type` (String) Dashboard type.
  - example : Custom
 
 ### Read-Only
 
-- `dashboards` (Attributes List) List of dashboards.
+- `dashboards` (Attributes List) List of dashboards. Empty when no dashboards match.
  - example : [{"id": "b48e730a70e74f6aa3d2555000b5c22b", "name": "Production-Web-Servers"}] (see [below for nested schema](#nestedatt--dashboards))
 
 <a id="nestedatt--dashboards"></a>
@@ -69,6 +73,7 @@ Read-Only:
  - example : 2024-05-17T00:23:17Z
 - `favorite_enabled` (Boolean) Whether it is a favorite dashboard.
  - example : true
+- `has_source_metrics` (Boolean) Whether the dashboard contains cross-account metrics.
 - `id` (String) The unique identifier of the dashboard.
  - example: YOUR RESOURCE'S ID
 - `modified_at` (String) The timestamp when the resource was last modified, in ISO 8601 format.
@@ -79,5 +84,6 @@ Read-Only:
  - maxLength: 512
 - `namespace_code` (String) Namespace code of the dashboard.
  - example : kr-west1
+- `service_code` (String) Associated service code.
 - `type` (String) Dashboard type.
  - example : Custom

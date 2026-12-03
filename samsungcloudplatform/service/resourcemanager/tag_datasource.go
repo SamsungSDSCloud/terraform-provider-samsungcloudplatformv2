@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/resourcemanager"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	resourcemanager "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/resourcemanagerv1d1"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -42,40 +42,56 @@ func (d *resourceManagerTagDataSource) Schema(_ context.Context, _ datasource.Sc
 		Description: "list of resource tag.",
 		Attributes: map[string]schema.Attribute{
 			common.ToSnakeCase("Key"): schema.StringAttribute{
-				Description:         "Tag key.",
-				MarkdownDescription: "The key of the tag.\n\nExample: `Environment`",
-				Optional:            true,
+				Description: "The key of the tag.  \n" +
+					"  - example : 'Environment'  \n" +
+					"  - maxLength : 128  \n" +
+					"  - minLength : 1  \n" +
+					"  - pattern : '^[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ \\+\\-\\=\\.\\_:/@]*$'  \n",
+				Optional: true,
 			},
 			common.ToSnakeCase("Value"): schema.StringAttribute{
-				Description:         "Tag value.",
-				MarkdownDescription: "The value of the tag.\n\nExample: `Production`",
-				Optional:            true,
+				Description: "The value of the tag.  \n" +
+					"  - example : 'production'  \n" +
+					"  - maxLength : 256  \n" +
+					"  - minLength : 0  \n" +
+					"  - pattern : '^[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ \\+\\-\\=\\.\\_:/@]*$'  \n",
+				Optional: true,
 			},
 			common.ToSnakeCase("ResourceIdentifier"): schema.StringAttribute{
-				Description:         "Resource Identifier",
-				MarkdownDescription: "The ID of the resource.\n\nExample: `e4b2c3f8a1d94b6b9f7e8c2d3a4f5b67`",
-				Optional:            true,
+				Description: "The unique identifier of the resource.  \n" +
+					"  - example : '1486t61d84b354fb9135cc467owe1346'  \n",
+				Optional: true,
+			},
+			common.ToSnakeCase("ExcludeManagedTag"): schema.BoolAttribute{
+				Description: "exclude managed tag of results.  \n" +
+					"  - example : true  \n",
+				Optional: true,
 			},
 			common.ToSnakeCase("Content"): schema.ListNestedAttribute{
-				Description:         "This is set data of SRNs and tags.",
-				MarkdownDescription: "This is set data of SRNs and tags.\n\nExample: See nested attributes below.",
-				Computed:            true,
+				Description: "This is set data of SRNs and tags.",
+				Computed:    true,
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						common.ToSnakeCase("Srn"): schema.StringAttribute{
-							Description:         "System Resource Name.",
-							MarkdownDescription: "The System Resource Name (SRN) of the resource group.\n\nExample: `srn:s::13d97ad943ca452481d624f78391df13:kr-west1::resourcemanager:resource-group/70636f984e564b3c9e54e74a53f9318d`",
-							Computed:            true,
+							Description: "The Samsung Cloud Platform Resource Name (SRN) of the resource group.  \n" +
+								"  - example : 'srn:s::13d97ad943ca452481d624f78391df13:kr-west1::resourcemanager:resource-group/70636f984e564b3c9e54e74a53f9318d'  \n",
+							Computed: true,
 						},
 						common.ToSnakeCase("Key"): schema.StringAttribute{
-							Description:         "Tag key.",
-							MarkdownDescription: "The key of the tag.\n\nExample: `Environment`",
-							Computed:            true,
+							Description: "The key of the tag.  \n" +
+								"  - example : 'Environment'  \n" +
+								"  - maxLength : 128  \n" +
+								"  - minLength : 1  \n" +
+								"  - pattern : '^[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ \\+\\-\\=\\.\\_:/@]*$'  \n",
+							Computed: true,
 						},
 						common.ToSnakeCase("Value"): schema.StringAttribute{
-							Description:         "Tag value.",
-							MarkdownDescription: "The value of the tag.\n\nExample: `Production`",
-							Computed:            true,
+							Description: "The value of the tag.  \n" +
+								"  - example : 'production'  \n" +
+								"  - maxLength : 256  \n" +
+								"  - minLength : 0  \n" +
+								"  - pattern : '^[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ \\+\\-\\=\\.\\_:/@]*$'  \n",
+							Computed: true,
 						},
 					},
 				},
@@ -102,7 +118,7 @@ func (d *resourceManagerTagDataSource) Configure(_ context.Context, req datasour
 		return
 	}
 
-	d.client = inst.Client.ResourceManager
+	d.client = inst.Client.ResourceManagerV1Dot1
 	d.clients = inst.Client
 }
 

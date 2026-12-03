@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/organization"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/organization"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -49,6 +49,14 @@ func init() {
 	resource.AddTestSweepers("samsungcloudplatformv2_organization", &resource.Sweeper{
 		Name: "samsungcloudplatformv2_organization",
 		F:    sweepOrganization,
+		// These resources belong to an organization. Their sweepers run before this one,
+		// so that the organization is deleted after its children.
+		Dependencies: []string{
+			"samsungcloudplatformv2_organization_unit",
+			"samsungcloudplatformv2_organization_delegation_account",
+			"samsungcloudplatformv2_organization_delegation_policy",
+			"samsungcloudplatformv2_organization_service_control_policy",
+		},
 	})
 }
 

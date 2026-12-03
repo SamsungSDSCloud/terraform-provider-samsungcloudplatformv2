@@ -14,7 +14,10 @@ const ServiceType = "scp-smp"
 type WorkspaceResource struct {
 	Name                  types.String `tfsdk:"name"`
 	PrivateAclEnabled     types.Bool   `tfsdk:"private_acl_enabled"`
-	PrivateAclResources   types.List   `tfsdk:"private_acl_resources"`
+	PrivateAclResources   types.Set    `tfsdk:"private_acl_resources"`
+	PublicAclEnabled      types.Bool   `tfsdk:"public_acl_enabled"`
+	PublicIps             types.List   `tfsdk:"public_ips"`
+	PublicEndpointEnabled types.Bool   `tfsdk:"public_endpoint_enabled"`
 	Workspace             types.Object `tfsdk:"workspace"`
 	WorkspaceId           types.String `tfsdk:"workspace_id"`
 }
@@ -53,8 +56,17 @@ func (m PrivateAclResource) AttributeTypes() map[string]attr.Type {
 }
 
 type PrivateAclResourcesSetRequest struct {
-	PrivateAclEnabled     types.Bool   `tfsdk:"private_acl_enabled"`
-	PrivateAclResources   types.List   `tfsdk:"private_acl_resources"`
+	PrivateAclEnabled   types.Bool `tfsdk:"private_acl_enabled"`
+	PrivateAclResources types.Set  `tfsdk:"private_acl_resources"`
+}
+
+type PublicAclSetRequest struct {
+	PublicAclEnabled types.Bool `tfsdk:"public_acl_enabled"`
+	PublicIps        types.List `tfsdk:"public_ips"`
+}
+
+type PublicEndpointEnabledSetRequest struct {
+	PublicEndpointEnabled types.Bool `tfsdk:"public_endpoint_enabled"`
 }
 
 type Workspace struct {
@@ -67,27 +79,39 @@ type Workspace struct {
 	ModifiedAt                types.String `tfsdk:"modified_at"`
 	ModifiedBy                types.String `tfsdk:"modified_by"`
 	PrivateAclEnabled         types.Bool   `tfsdk:"private_acl_enabled"`
-	PrivateAclResources       types.List   `tfsdk:"private_acl_resources"`
+	PrivateAclResources       types.Set    `tfsdk:"private_acl_resources"`
+	PublicAclEnabled          types.Bool   `tfsdk:"public_acl_enabled"`
+	PublicAclState            types.String `tfsdk:"public_acl_state"`
+	PublicIps                 types.List   `tfsdk:"public_ips"`
+	PublicEndpointEnabled     types.Bool   `tfsdk:"public_endpoint_enabled"`
 	PrivatePrometheusEndpoint types.String `tfsdk:"private_prometheus_endpoint"`
+	PublicPrometheusEndpoint  types.String `tfsdk:"public_prometheus_endpoint"`
 }
 
 func (m Workspace) AttributeTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"id":                          types.StringType,
-		"name":                        types.StringType,
-		"state":                       types.StringType,
-		"account_id":                  types.StringType,
-		"created_at":                  types.StringType,
-		"created_by":                  types.StringType,
-		"modified_at":                 types.StringType,
-		"modified_by":                 types.StringType,
-		"private_acl_enabled":         types.BoolType,
-		"private_acl_resources": types.ListType{
+		"id":                  types.StringType,
+		"name":                types.StringType,
+		"state":               types.StringType,
+		"account_id":          types.StringType,
+		"created_at":          types.StringType,
+		"created_by":          types.StringType,
+		"modified_at":         types.StringType,
+		"modified_by":         types.StringType,
+		"private_acl_enabled": types.BoolType,
+		"private_acl_resources": types.SetType{
 			ElemType: types.ObjectType{
 				AttrTypes: PrivateAclResource{}.AttributeTypes(),
 			},
 		},
+		"public_acl_enabled": types.BoolType,
+		"public_acl_state":   types.StringType,
+		"public_ips": types.ListType{
+			ElemType: types.StringType,
+		},
+		"public_endpoint_enabled":     types.BoolType,
 		"private_prometheus_endpoint": types.StringType,
+		"public_prometheus_endpoint":  types.StringType,
 	}
 }
 
@@ -119,8 +143,8 @@ type RuleNamespaceDataSources struct {
 	SortBy         types.String `tfsdk:"sort_by"`
 	SortOrder      types.String `tfsdk:"sort_order"`
 	WorkspaceId    types.String `tfsdk:"workspace_id"`
-	TotalCount types.Int64  `tfsdk:"total_count"`
-	Sort       types.List   `tfsdk:"sort"`
+	TotalCount     types.Int64  `tfsdk:"total_count"`
+	Sort           types.List   `tfsdk:"sort"`
 	RuleNamespaces types.List   `tfsdk:"rule_namespaces"`
 }
 
@@ -267,8 +291,8 @@ type NotificationGroupDataSources struct {
 	Size               types.Int64  `tfsdk:"size"`
 	SortBy             types.String `tfsdk:"sort_by"`
 	SortOrder          types.String `tfsdk:"sort_order"`
-	TotalCount types.Int64  `tfsdk:"total_count"`
-	Sort       types.List   `tfsdk:"sort"`
+	TotalCount         types.Int64  `tfsdk:"total_count"`
+	Sort               types.List   `tfsdk:"sort"`
 	NotificationGroups types.List   `tfsdk:"notification_groups"`
 }
 

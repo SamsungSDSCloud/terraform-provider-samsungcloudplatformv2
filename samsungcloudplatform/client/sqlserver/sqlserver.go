@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	"github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/sqlserver/1.2"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	sqlserver "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/sqlserver/1.3"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -153,33 +153,37 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 	}
 
 	// InstanceGroups
-	var convertedInstanceGroups []sqlserver.SqlserverInstanceGroupRequest
+	var convertedInstanceGroups []sqlserver.SqlserverInstanceGroupRequestV1Dot3
 	var igVals []database.InstanceGroup
 	request.InstanceGroups.ElementsAs(ctx, &igVals, false)
 	for _, instanceGroup := range igVals {
-		var convertedBlockStorage []sqlserver.SqlserverBlockStorageGroupRequest
+		var convertedBlockStorage []sqlserver.SqlserverBlockStorageGroupRequestWithQos
 		var bsVals []database.BlockStorageGroup
 		instanceGroup.BlockStorageGroups.ElementsAs(ctx, &bsVals, false)
 		for _, blockStorage := range bsVals {
-			convertedBlockStorage = append(convertedBlockStorage, sqlserver.SqlserverBlockStorageGroupRequest{
-				RoleType:   sqlserver.OsDataBlockStorageGroupRoleType(blockStorage.RoleType.ValueString()),
-				SizeGb:     blockStorage.SizeGb.ValueInt32(),
-				VolumeType: sqlserver.VolumeType(blockStorage.VolumeType.ValueString()).Ptr(),
+			convertedBlockStorage = append(convertedBlockStorage, sqlserver.SqlserverBlockStorageGroupRequestWithQos{
+				RoleType:      sqlserver.OsDataBlockStorageGroupRoleType(blockStorage.RoleType.ValueString()),
+				SizeGb:        blockStorage.SizeGb.ValueInt32(),
+				VolumeType:    sqlserver.VolumeType(blockStorage.VolumeType.ValueString()).Ptr(),
+				MaxIops:       *sqlserver.NewNullableInt32(blockStorage.MaxIops.ValueInt32Pointer()),
+				MaxThroughput: *sqlserver.NewNullableInt32(blockStorage.MaxThroughput.ValueInt32Pointer()),
 			})
 		}
 
-		var convertedInstance []sqlserver.SqlserverInstanceRequest
+		var convertedInstance []sqlserver.SqlserverInstanceRequestV1Dot3
 		var instVals []database.Instance
 		instanceGroup.Instances.ElementsAs(ctx, &instVals, false)
 		for _, instance := range instVals {
-			convertedInstance = append(convertedInstance, sqlserver.SqlserverInstanceRequest{
+			convertedInstance = append(convertedInstance, sqlserver.SqlserverInstanceRequestV1Dot3{
 				RoleType:         sqlserver.SqlserverInstanceRoleType(instance.RoleType.ValueString()),
 				ServiceIpAddress: *sqlserver.NewNullableString(instance.ServiceIpAddress.ValueStringPointer()),
 				PublicIpId:       *sqlserver.NewNullableString(instance.PublicIpId.ValueStringPointer()),
+				ZoneName:         *sqlserver.NewNullableString(instance.ZoneName.ValueStringPointer()),
+				LocalIpAddress:   *sqlserver.NewNullableString(instance.LocalIpAddress.ValueStringPointer()),
 			})
 		}
 
-		convertedInstanceGroups = append(convertedInstanceGroups, sqlserver.SqlserverInstanceGroupRequest{
+		convertedInstanceGroups = append(convertedInstanceGroups, sqlserver.SqlserverInstanceGroupRequestV1Dot3{
 			BlockStorageGroups: convertedBlockStorage,
 			Instances:          convertedInstance,
 			RoleType:           sqlserver.SqlserverInstanceGroupRoleType(instanceGroup.RoleType.ValueString()),
@@ -212,7 +216,7 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 		TagsObject = append(TagsObject, tagObject)
 	}
 
-	req = req.SqlserverClusterCreateRequestV1Dot1(sqlserver.SqlserverClusterCreateRequestV1Dot1{
+	req = req.SqlserverClusterCreateRequestV1Dot3(sqlserver.SqlserverClusterCreateRequestV1Dot3{
 		AllowableIpAddresses:      allowableIpAddresses,
 		DbaasEngineVersionId:      request.DbaasEngineVersionId.ValueString(),
 		NatEnabled:                request.NatEnabled.ValueBoolPointer(),
@@ -222,6 +226,7 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 		InstanceNamePrefix:        request.InstanceNamePrefix.ValueString(),
 		Name:                      request.Name.ValueString(),
 		SubnetId:                  request.SubnetId.ValueString(),
+		LocalSubnetId:             *sqlserver.NewNullableString(request.LocalSubnetId.ValueStringPointer()),
 		Timezone:                  request.Timezone.ValueString(),
 		MaintenanceOption:         *sqlserver.NewNullableMaintenanceOption(convertedMaintenanceOption),
 		Tags:                      TagsObject,
@@ -242,7 +247,7 @@ func (client *Client) CheckMaintenanceOption(maintenanceOption *MaintenanceOptio
 	return !maintenanceOption.UseMaintenanceOption.ValueBool() || (maintenanceOption.StartingDayOfWeek.IsNull() && maintenanceOption.StartingTime.IsNull() && maintenanceOption.PeriodHour.IsNull())
 }
 
-func (client *Client) GetCluster(ctx context.Context, clusterId string) (*sqlserver.SqlserverClusterDetailResponseV1Dot1, int, error) {
+func (client *Client) GetCluster(ctx context.Context, clusterId string) (*sqlserver.SqlserverClusterDetailResponseV1Dot3, int, error) {
 	req := client.sdkClient.SqlserverV1SqlserverClustersApiAPI.SqlserverShowCluster(ctx, clusterId)
 	resp, httpResponse, err := req.Execute()
 	if httpResponse == nil {
@@ -317,10 +322,16 @@ func (client *Client) SetServerType(ctx context.Context, instanceGroupId string,
 	return err
 }
 
-func (client *Client) SetBlockStorageSize(ctx context.Context, blockStorageGroupId string, sizeGb int32) error {
+func (client *Client) SetBlockStorageSize(ctx context.Context, blockStorageGroupId string, sizeGb int32, maxIops int32, maxThroughput int32) error {
 	req := client.sdkClient.SqlserverV1SqlserverInstancesApiAPI.SqlserverSetBlockStorageSize(ctx, blockStorageGroupId)
-	reqState := &sqlserver.ResizeBlockStorageGroupRequest{SizeGb: sizeGb}
-	req = req.ResizeBlockStorageGroupRequest(*reqState)
+	reqState := &sqlserver.SqlserverResizeBlockStorageGroupRequestV1Dot3{SizeGb: sizeGb}
+	if maxIops != 0 {
+		reqState.MaxIops = *sqlserver.NewNullableInt32(&maxIops)
+	}
+	if maxThroughput != 0 {
+		reqState.MaxThroughput = *sqlserver.NewNullableInt32(&maxThroughput)
+	}
+	req = req.SqlserverResizeBlockStorageGroupRequestV1Dot3(*reqState)
 	_, _, err := req.Execute()
 	return err
 }
@@ -329,23 +340,29 @@ func (client *Client) SetBlockStorageSize(ctx context.Context, blockStorageGroup
 // SDK가 SqlserverExtraBlockStorageGroupRoleType(DATA 단일 값) 타입을 제공하지만,
 // roleType은 Terraform 설정에서 온 런타임 문자열이라 형변환만으로는 검증되지 않는다.
 // 따라서 변환 전에 허용 값인지 직접 확인한다.
-func (client *Client) AddBlockStorages(ctx context.Context, instanceGroupId string, roleType string, sizeGb int32, volumeType string) error {
+func (client *Client) AddBlockStorages(ctx context.Context, instanceGroupId string, roleType string, sizeGb int32, volumeType string, maxIops int32, maxThroughput int32) error {
 	if !database.ContainsRoleType(database.BSRoleTypesExtraSqlserver, roleType) {
 		return fmt.Errorf("invalid role_type %q for sqlserver block storage addition (allowed: %s)", roleType, strings.Join(database.BSRoleTypesExtraSqlserver, ", "))
 	}
 
 	req := client.sdkClient.SqlserverV1SqlserverInstancesApiAPI.SqlserverAddBlockStorages(ctx, instanceGroupId)
-	reqState := &sqlserver.SqlserverAddBlockStoragesRequest{
+	reqState := &sqlserver.SqlserverAddBlockStoragesRequestV1Dot3{
 		RoleType:   sqlserver.SqlserverExtraBlockStorageGroupRoleType(roleType),
 		SizeGb:     sizeGb,
 		VolumeType: sqlserver.VolumeType(volumeType).Ptr(),
 	}
-	req = req.SqlserverAddBlockStoragesRequest(*reqState)
+	if maxIops != 0 {
+		reqState.MaxIops = *sqlserver.NewNullableInt32(&maxIops)
+	}
+	if maxThroughput != 0 {
+		reqState.MaxThroughput = *sqlserver.NewNullableInt32(&maxThroughput)
+	}
+	req = req.SqlserverAddBlockStoragesRequestV1Dot3(*reqState)
 	_, _, err := req.Execute()
 	return err
 }
 
-func MapInstanceGroupResponses(sdkResp []sqlserver.SqlserverInstanceGroupResponse) []database.InstanceGroupResponse {
+func MapInstanceGroupResponses(sdkResp []sqlserver.SqlserverInstanceGroupResponseWithZone) []database.InstanceGroupResponse {
 	if sdkResp == nil {
 		return nil
 	}
@@ -354,23 +371,38 @@ func MapInstanceGroupResponses(sdkResp []sqlserver.SqlserverInstanceGroupRespons
 	for i, ig := range sdkResp {
 		bsGroups := make([]database.BlockStorageGroupResponse, len(ig.BlockStorageGroups))
 		for j, bs := range ig.BlockStorageGroups {
+			var maxIops, maxThroughput int32
+			if v := bs.MaxIops.Get(); v != nil {
+				maxIops = *v
+			}
+			if v := bs.MaxThroughput.Get(); v != nil {
+				maxThroughput = *v
+			}
 			bsGroups[j] = database.BlockStorageGroupResponse{
-				Id:         bs.Id,
-				Name:       bs.Name,
-				RoleType:   string(bs.RoleType),
-				SizeGb:     bs.SizeGb,
-				VolumeType: string(bs.VolumeType),
+				Id:            bs.Id,
+				Name:          bs.Name,
+				RoleType:      string(bs.RoleType),
+				SizeGb:        bs.SizeGb,
+				VolumeType:    string(bs.VolumeType),
+				MaxIops:       maxIops,
+				MaxThroughput: maxThroughput,
 			}
 		}
 
 		instances := make([]database.InstanceResponse, len(ig.Instances))
 		for j, it := range ig.Instances {
-			var pubIP, serviceIP string
+			var pubIP, serviceIP, zone, localIP string
 			if it.ServiceIpAddress.Get() != nil {
 				serviceIP = *it.ServiceIpAddress.Get()
 			}
 			if it.PublicIpId.Get() != nil {
 				pubIP = *it.PublicIpId.Get()
+			}
+			if it.Zone.Get() != nil {
+				zone = *it.Zone.Get()
+			}
+			if it.LocalIpAddress.Get() != nil {
+				localIP = *it.LocalIpAddress.Get()
 			}
 
 			instances[j] = database.InstanceResponse{
@@ -378,6 +410,8 @@ func MapInstanceGroupResponses(sdkResp []sqlserver.SqlserverInstanceGroupRespons
 				PublicIpId:       pubIP,
 				RoleType:         string(it.RoleType),
 				ServiceIpAddress: serviceIP,
+				ZoneName:         zone,
+				LocalIpAddress:   localIP,
 			}
 		}
 
@@ -399,4 +433,28 @@ func (client *Client) GetInstance(ctx context.Context, clusterId string, instanc
 	req := client.sdkClient.SqlserverV1SqlserverInstancesApiAPI.SqlserverShowInstance(ctx, clusterId, instanceName)
 	resp, _, err := req.Execute()
 	return resp, err
+}
+
+// SetMaintenance sets or updates the weekly maintenance window. startHour and
+// startMinute are the HH and mm of the HHMM start time.
+func (client *Client) SetMaintenance(ctx context.Context, clusterId string, startDayOfWeek string, startHour string, startMinute string, termHour string) error {
+	day, err := sqlserver.NewDayOfWeekFromValue(startDayOfWeek)
+	if err != nil {
+		return err
+	}
+	req := client.sdkClient.SqlserverV1SqlserverMaintenanceApiAPI.SqlserverSetMaintenance(ctx, clusterId)
+	req = req.MaintenanceRequest(sqlserver.MaintenanceRequest{
+		StartDayOfWeek: *day,
+		StartTime:      startHour,
+		StartMinute:    startMinute,
+		TermHour:       termHour,
+	})
+	_, _, err = req.Execute()
+	return err
+}
+
+// UnsetMaintenance removes the weekly maintenance window.
+func (client *Client) UnsetMaintenance(ctx context.Context, clusterId string) error {
+	_, _, err := client.sdkClient.SqlserverV1SqlserverMaintenanceApiAPI.SqlserverUnsetMaintenance(ctx, clusterId).Execute()
+	return err
 }

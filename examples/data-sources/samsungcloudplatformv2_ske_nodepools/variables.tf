@@ -3,4 +3,9 @@ variable "cluster_id" {
   default = "ENTER YOUR RESOURCE'S CLUSTER_ID"
 }
 
+variable "nodepool_name" {
+  type    = string
+  default = ""
+}
+
 

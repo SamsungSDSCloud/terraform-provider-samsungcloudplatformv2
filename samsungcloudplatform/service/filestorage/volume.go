@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/filestorage"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpfilestorage "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/filestorage/1.2"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/filestorage"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpfilestorage "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/filestorage/1.2"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -125,7 +125,6 @@ func VolumeResourceSchema() schema.Schema {
 			},
 			"path": schema.StringAttribute{
 				Computed: true,
-				Optional: true,
 				Description: "Volume Mount Path \n" +
 					"  - example : 'xxx.xx.xxx.xxx'",
 				PlanModifiers: []planmodifier.String{
@@ -153,14 +152,12 @@ func VolumeResourceSchema() schema.Schema {
 			},
 			"type_name": schema.StringAttribute{
 				Required: true,
-				Description: "Volume Type Name \n" +
-					"  - example : 'HDD' \n" +
-					"  - pattern: `^(HDD|SSD|HighPerformanceSSD)$` \n",
+				Description: "Volume Type Name. Available values (e.g. HDD, SSD, HighPerformanceSSD) depend on the environment and product, " +
+					"and are validated by the server at apply time, not at plan time. \n" +
+					"  - example : 'HDD' \n",
 			},
-			// 별도로 Optional: true 추가
 			"usage": schema.Int64Attribute{
 				Computed:    true,
-				Optional:    true,
 				Description: "The current usage of the volume in GiB.",
 				PlanModifiers: []planmodifier.Int64{
 					int64planmodifier.UseStateForUnknown(),

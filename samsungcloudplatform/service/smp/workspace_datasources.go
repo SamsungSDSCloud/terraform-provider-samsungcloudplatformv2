@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/smp"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/smp"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -88,12 +88,17 @@ func (d *smpWorkspaceDataSources) Schema(_ context.Context, _ datasource.SchemaR
 				Computed:    true,
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						"id": schema.StringAttribute{Computed: true},
-						"name": schema.StringAttribute{Computed: true},
-						"state": schema.StringAttribute{Computed: true},
-						"account_id": schema.StringAttribute{Computed: true},
-						"created_at": schema.StringAttribute{Computed: true},
-						"modified_at": schema.StringAttribute{Computed: true},
+						"id":                          schema.StringAttribute{Computed: true},
+						"name":                        schema.StringAttribute{Computed: true},
+						"state":                       schema.StringAttribute{Computed: true},
+						"account_id":                  schema.StringAttribute{Computed: true},
+						"created_at":                  schema.StringAttribute{Computed: true},
+						"created_by":                  schema.StringAttribute{Computed: true},
+						"modified_at":                 schema.StringAttribute{Computed: true},
+						"modified_by":                 schema.StringAttribute{Computed: true},
+						"private_prometheus_endpoint": schema.StringAttribute{Computed: true},
+						"public_acl_state":            schema.StringAttribute{Computed: true},
+						"public_prometheus_endpoint":  schema.StringAttribute{Computed: true},
 					},
 				},
 			},
@@ -161,20 +166,30 @@ func (d *smpWorkspaceDataSources) Read(ctx context.Context, req datasource.ReadR
 		for _, ws := range data.GetWorkspaces() {
 			obj, d := types.ObjectValue(
 				map[string]attr.Type{
-					"id":         types.StringType,
-					"name":       types.StringType,
-					"state":      types.StringType,
-					"account_id": types.StringType,
-					"created_at": types.StringType,
-					"modified_at": types.StringType,
+					"id":                          types.StringType,
+					"name":                        types.StringType,
+					"state":                       types.StringType,
+					"account_id":                  types.StringType,
+					"created_at":                  types.StringType,
+					"created_by":                  types.StringType,
+					"modified_at":                 types.StringType,
+					"modified_by":                 types.StringType,
+					"private_prometheus_endpoint": types.StringType,
+					"public_acl_state":            types.StringType,
+					"public_prometheus_endpoint":  types.StringType,
 				},
 				map[string]attr.Value{
-					"id":         types.StringValue(ws.GetId()),
-					"name":       types.StringValue(ws.GetName()),
-					"state":      types.StringValue(ws.GetState()),
-					"account_id": types.StringValue(ws.GetAccountId()),
-					"created_at": types.StringValue(ws.GetCreatedAt().Format(TimeFormatDisplay)),
-					"modified_at": nullableTimeTypes(ws.GetModifiedAtOk()),
+					"id":                          types.StringValue(ws.GetId()),
+					"name":                        types.StringValue(ws.GetName()),
+					"state":                       types.StringValue(ws.GetState()),
+					"account_id":                  types.StringValue(ws.GetAccountId()),
+					"created_at":                  types.StringValue(ws.GetCreatedAt().Format(TimeFormatDisplay)),
+					"created_by":                  types.StringValue(ws.GetCreatedBy()),
+					"modified_at":                 nullableTimeTypes(ws.GetModifiedAtOk()),
+					"modified_by":                 nullableStringTypes(ws.GetModifiedByOk()),
+					"private_prometheus_endpoint": nullableStringTypes(ws.GetPrivatePrometheusEndpointOk()),
+					"public_acl_state":            nullableStringTypes(ws.GetPublicAclStateOk()),
+					"public_prometheus_endpoint":  nullableStringTypes(ws.GetPublicPrometheusEndpointOk()),
 				},
 			)
 			resp.Diagnostics.Append(d...)
@@ -189,12 +204,17 @@ func (d *smpWorkspaceDataSources) Read(ctx context.Context, req datasource.ReadR
 		workspaceList = []types.Object{}
 	}
 	state.Workspaces, diags = types.ListValueFrom(ctx, types.ObjectType{AttrTypes: map[string]attr.Type{
-		"id":         types.StringType,
-		"name":       types.StringType,
-		"state":      types.StringType,
-		"account_id": types.StringType,
-		"created_at": types.StringType,
-		"modified_at": types.StringType,
+		"id":                          types.StringType,
+		"name":                        types.StringType,
+		"state":                       types.StringType,
+		"account_id":                  types.StringType,
+		"created_at":                  types.StringType,
+		"created_by":                  types.StringType,
+		"modified_at":                 types.StringType,
+		"modified_by":                 types.StringType,
+		"private_prometheus_endpoint": types.StringType,
+		"public_acl_state":            types.StringType,
+		"public_prometheus_endpoint":  types.StringType,
 	}}, workspaceList)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {

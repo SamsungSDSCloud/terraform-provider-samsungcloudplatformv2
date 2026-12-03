@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	vpc "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/vpc/1.3"
+	vpc "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/vpc/1.3"
 )
 
 func (client *Client) GetTransitGatewayInfo(ctx context.Context, transitGatewayId string) (*vpc.TransitGatewayShowResponseV1Dot3, error) {

@@ -4,8 +4,8 @@ import (
 	"context"
 	"math"
 
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	"github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/quota/1.5"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	"github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/quota/1.5"
 )
 
 type Client struct {

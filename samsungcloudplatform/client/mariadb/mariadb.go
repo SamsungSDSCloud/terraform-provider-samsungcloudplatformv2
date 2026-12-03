@@ -3,9 +3,9 @@ package mariadb
 import (
 	"context"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	mariadb "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/mariadb/1.3"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	mariadb "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/mariadb/1.4"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -113,33 +113,37 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 	}
 
 	// InstanceGroups
-	var convertedInstanceGroups []mariadb.RdbInstanceGroupRequest
+	var convertedInstanceGroups []mariadb.RdbInstanceGroupRequestV1Dot4
 	var igVals []database.InstanceGroup
 	request.InstanceGroups.ElementsAs(ctx, &igVals, false)
 	for _, instanceGroup := range igVals {
-		var convertedBlockStorage []mariadb.RdbBlockStorageGroupRequest
+		var convertedBlockStorage []mariadb.RdbBlockStorageGroupRequestWithQos
 		var bsVals []database.BlockStorageGroup
 		instanceGroup.BlockStorageGroups.ElementsAs(ctx, &bsVals, false)
 		for _, blockStorage := range bsVals {
-			convertedBlockStorage = append(convertedBlockStorage, mariadb.RdbBlockStorageGroupRequest{
-				RoleType:   mariadb.BlockStorageGroupRoleType(blockStorage.RoleType.ValueString()),
-				SizeGb:     blockStorage.SizeGb.ValueInt32(),
-				VolumeType: mariadb.VolumeType(blockStorage.VolumeType.ValueString()).Ptr(),
+			convertedBlockStorage = append(convertedBlockStorage, mariadb.RdbBlockStorageGroupRequestWithQos{
+				RoleType:      mariadb.BlockStorageGroupRoleType(blockStorage.RoleType.ValueString()),
+				SizeGb:        blockStorage.SizeGb.ValueInt32(),
+				VolumeType:    mariadb.VolumeType(blockStorage.VolumeType.ValueString()).Ptr(),
+				MaxIops:       *mariadb.NewNullableInt32(blockStorage.MaxIops.ValueInt32Pointer()),
+				MaxThroughput: *mariadb.NewNullableInt32(blockStorage.MaxThroughput.ValueInt32Pointer()),
 			})
 		}
 
-		var convertedInstance []mariadb.RdbInstanceRequest
+		var convertedInstance []mariadb.RdbInstanceRequestV1Dot4
 		var instVals []database.Instance
 		instanceGroup.Instances.ElementsAs(ctx, &instVals, false)
 		for _, instance := range instVals {
-			convertedInstance = append(convertedInstance, mariadb.RdbInstanceRequest{
+			convertedInstance = append(convertedInstance, mariadb.RdbInstanceRequestV1Dot4{
 				RoleType:         mariadb.RdbInstanceRoleType(instance.RoleType.ValueString()),
 				ServiceIpAddress: *mariadb.NewNullableString(instance.ServiceIpAddress.ValueStringPointer()),
 				PublicIpId:       *mariadb.NewNullableString(instance.PublicIpId.ValueStringPointer()),
+				ZoneName:         *mariadb.NewNullableString(instance.ZoneName.ValueStringPointer()),
+				LocalIpAddress:   *mariadb.NewNullableString(instance.LocalIpAddress.ValueStringPointer()),
 			})
 		}
 
-		convertedInstanceGroups = append(convertedInstanceGroups, mariadb.RdbInstanceGroupRequest{
+		convertedInstanceGroups = append(convertedInstanceGroups, mariadb.RdbInstanceGroupRequestV1Dot4{
 			BlockStorageGroups: convertedBlockStorage,
 			Instances:          convertedInstance,
 			RoleType:           mariadb.RdbInstanceGroupRoleType(instanceGroup.RoleType.ValueString()),
@@ -172,7 +176,7 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 		TagsObject = append(TagsObject, tagObject)
 	}
 
-	req = req.MariadbClusterCreateRequestV1Dot1(mariadb.MariadbClusterCreateRequestV1Dot1{
+	req = req.MariadbClusterCreateRequestV1Dot4(mariadb.MariadbClusterCreateRequestV1Dot4{
 		AllowableIpAddresses:      allowableIpAddresses,
 		DbaasEngineVersionId:      request.DbaasEngineVersionId.ValueString(),
 		NatEnabled:                request.NatEnabled.ValueBoolPointer(),
@@ -180,6 +184,7 @@ func (client *Client) CreateCluster(ctx context.Context, request ClusterResource
 		InitConfigOption:          convertedInitConfigOption,
 		InstanceGroups:            convertedInstanceGroups,
 		InstanceNamePrefix:        request.InstanceNamePrefix.ValueString(),
+		LocalSubnetId:             *mariadb.NewNullableString(request.LocalSubnetId.ValueStringPointer()),
 		Name:                      request.Name.ValueString(),
 		OriginClusterId:           *mariadb.NewNullableString(request.OriginClusterId.ValueStringPointer()),
 		SubnetId:                  request.SubnetId.ValueString(),
@@ -203,7 +208,7 @@ func (client *Client) CheckMaintenanceOption(maintenanceOption *MaintenanceOptio
 	return !maintenanceOption.UseMaintenanceOption.ValueBool() || (maintenanceOption.StartingDayOfWeek.IsNull() && maintenanceOption.StartingTime.IsNull() && maintenanceOption.PeriodHour.IsNull())
 }
 
-func (client *Client) GetCluster(ctx context.Context, clusterId string) (*mariadb.MariadbClusterDetailResponseV1Dot1, int, error) {
+func (client *Client) GetCluster(ctx context.Context, clusterId string) (*mariadb.MariadbClusterDetailResponseV1Dot4, int, error) {
 	req := client.sdkClient.MariadbV1MariadbClustersApiAPI.MariadbShowCluster(ctx, clusterId)
 	resp, httpResponse, err := req.Execute()
 	if httpResponse == nil {
@@ -238,27 +243,33 @@ func (client *Client) SetServerType(ctx context.Context, instanceGroupId string,
 	return err
 }
 
-func (client *Client) SetBlockStorageSize(ctx context.Context, blockStorageGroupId string, sizeGb int32) error {
+func (client *Client) SetBlockStorageSize(ctx context.Context, blockStorageGroupId string, sizeGb int32, maxIops *int32, maxThroughput *int32) error {
 	req := client.sdkClient.MariadbV1MariadbInstancesApiAPI.MariadbSetBlockStorageSize(ctx, blockStorageGroupId)
-	reqState := &mariadb.ResizeBlockStorageGroupRequest{SizeGb: sizeGb}
-	req = req.ResizeBlockStorageGroupRequest(*reqState)
-	_, _, err := req.Execute()
-	return err
-}
-
-func (client *Client) AddBlockStorages(ctx context.Context, instanceGroupId string, roleType string, sizeGb int32, volumeType string) error {
-	req := client.sdkClient.MariadbV1MariadbInstancesApiAPI.MariadbAddBlockStorages(ctx, instanceGroupId)
-	reqState := &mariadb.AddBlockStoragesRequest{
-		RoleType:   mariadb.ExtraBlockStorageGroupRoleType(roleType),
-		SizeGb:     sizeGb,
-		VolumeType: mariadb.VolumeType(volumeType).Ptr(),
+	reqState := &mariadb.MariadbResizeBlockStorageGroupRequestV1Dot4{
+		SizeGb:        sizeGb,
+		MaxIops:       *mariadb.NewNullableInt32(maxIops),
+		MaxThroughput: *mariadb.NewNullableInt32(maxThroughput),
 	}
-	req = req.AddBlockStoragesRequest(*reqState)
+	req = req.MariadbResizeBlockStorageGroupRequestV1Dot4(*reqState)
 	_, _, err := req.Execute()
 	return err
 }
 
-func MapInstanceGroupResponses(sdkResp []mariadb.InstanceGroupResponse) []database.InstanceGroupResponse {
+func (client *Client) AddBlockStorages(ctx context.Context, instanceGroupId string, roleType string, sizeGb int32, volumeType string, maxIops *int32, maxThroughput *int32) error {
+	req := client.sdkClient.MariadbV1MariadbInstancesApiAPI.MariadbAddBlockStorages(ctx, instanceGroupId)
+	reqState := &mariadb.MariadbAddBlockStoragesRequestV1Dot4{
+		RoleType:      mariadb.ExtraBlockStorageGroupRoleType(roleType),
+		SizeGb:        sizeGb,
+		VolumeType:    mariadb.VolumeType(volumeType).Ptr(),
+		MaxIops:       *mariadb.NewNullableInt32(maxIops),
+		MaxThroughput: *mariadb.NewNullableInt32(maxThroughput),
+	}
+	req = req.MariadbAddBlockStoragesRequestV1Dot4(*reqState)
+	_, _, err := req.Execute()
+	return err
+}
+
+func MapInstanceGroupResponses(sdkResp []mariadb.InstanceGroupResponseWithLocalIp) []database.InstanceGroupResponse {
 	if sdkResp == nil {
 		return nil
 	}
@@ -268,22 +279,30 @@ func MapInstanceGroupResponses(sdkResp []mariadb.InstanceGroupResponse) []databa
 		bsGroups := make([]database.BlockStorageGroupResponse, len(ig.BlockStorageGroups))
 		for j, bs := range ig.BlockStorageGroups {
 			bsGroups[j] = database.BlockStorageGroupResponse{
-				Id:         bs.Id,
-				Name:       bs.Name,
-				RoleType:   string(bs.RoleType),
-				SizeGb:     bs.SizeGb,
-				VolumeType: string(bs.VolumeType),
+				Id:            bs.Id,
+				Name:          bs.Name,
+				RoleType:      string(bs.RoleType),
+				SizeGb:        bs.SizeGb,
+				VolumeType:    string(bs.VolumeType),
+				MaxIops:       bs.GetMaxIops(),
+				MaxThroughput: bs.GetMaxThroughput(),
 			}
 		}
 
 		instances := make([]database.InstanceResponse, len(ig.Instances))
 		for j, it := range ig.Instances {
-			var pubIP, serviceIP string
+			var pubIP, serviceIP, zone, localIP string
 			if it.ServiceIpAddress.Get() != nil {
 				serviceIP = *it.ServiceIpAddress.Get()
 			}
 			if it.PublicIpId.Get() != nil {
 				pubIP = *it.PublicIpId.Get()
+			}
+			if it.Zone.Get() != nil {
+				zone = *it.Zone.Get()
+			}
+			if it.LocalIpAddress.Get() != nil {
+				localIP = *it.LocalIpAddress.Get()
 			}
 
 			instances[j] = database.InstanceResponse{
@@ -291,6 +310,8 @@ func MapInstanceGroupResponses(sdkResp []mariadb.InstanceGroupResponse) []databa
 				PublicIpId:       pubIP,
 				RoleType:         string(it.RoleType),
 				ServiceIpAddress: serviceIP,
+				ZoneName:         zone,
+				LocalIpAddress:   localIP,
 			}
 		}
 
@@ -340,5 +361,29 @@ func (client *Client) SetSecurityGroupRules(ctx context.Context, clusterId strin
 	})
 
 	_, _, err := req.Execute()
+	return err
+}
+
+// SetMaintenance sets or updates the weekly maintenance window. startHour and
+// startMinute are the HH and mm of the HHMM start time.
+func (client *Client) SetMaintenance(ctx context.Context, clusterId string, startDayOfWeek string, startHour string, startMinute string, termHour string) error {
+	day, err := mariadb.NewDayOfWeekFromValue(startDayOfWeek)
+	if err != nil {
+		return err
+	}
+	req := client.sdkClient.MariadbV1MariadbMaintenanceApiAPI.MariadbSetMaintenance(ctx, clusterId)
+	req = req.MaintenanceRequest(mariadb.MaintenanceRequest{
+		StartDayOfWeek: *day,
+		StartTime:      startHour,
+		StartMinute:    startMinute,
+		TermHour:       termHour,
+	})
+	_, _, err = req.Execute()
+	return err
+}
+
+// UnsetMaintenance removes the weekly maintenance window.
+func (client *Client) UnsetMaintenance(ctx context.Context, clusterId string) error {
+	_, _, err := client.sdkClient.MariadbV1MariadbMaintenanceApiAPI.MariadbUnsetMaintenance(ctx, clusterId).Execute()
 	return err
 }

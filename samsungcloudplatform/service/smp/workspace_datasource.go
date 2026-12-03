@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/smp"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/smp"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 )
 
 var (
@@ -40,17 +40,17 @@ func (d *smpWorkspaceDataSource) Schema(_ context.Context, _ datasource.SchemaRe
 				Description: "Workspace details.",
 				Computed:    true,
 				Attributes: map[string]schema.Attribute{
-					"id": schema.StringAttribute{Computed: true},
-					"name": schema.StringAttribute{Computed: true},
-					"state": schema.StringAttribute{Computed: true},
-					"account_id": schema.StringAttribute{Computed: true},
-					"created_at": schema.StringAttribute{Computed: true},
-					"created_by": schema.StringAttribute{Computed: true},
-					"modified_at": schema.StringAttribute{Computed: true},
-					"modified_by": schema.StringAttribute{Computed: true},
+					"id":                  schema.StringAttribute{Computed: true},
+					"name":                schema.StringAttribute{Computed: true},
+					"state":               schema.StringAttribute{Computed: true},
+					"account_id":          schema.StringAttribute{Computed: true},
+					"created_at":          schema.StringAttribute{Computed: true},
+					"created_by":          schema.StringAttribute{Computed: true},
+					"modified_at":         schema.StringAttribute{Computed: true},
+					"modified_by":         schema.StringAttribute{Computed: true},
 					"private_acl_enabled": schema.BoolAttribute{Computed: true},
-					"private_acl_resources": schema.ListNestedAttribute{
-						Computed:     true,
+					"private_acl_resources": schema.SetNestedAttribute{
+						Computed: true,
 						NestedObject: schema.NestedAttributeObject{
 							Attributes: map[string]schema.Attribute{
 								"resource_id":   schema.StringAttribute{Computed: true},
@@ -59,7 +59,15 @@ func (d *smpWorkspaceDataSource) Schema(_ context.Context, _ datasource.SchemaRe
 							},
 						},
 					},
+					"public_acl_enabled": schema.BoolAttribute{Computed: true},
+					"public_acl_state":   schema.StringAttribute{Computed: true},
+					"public_ips": schema.ListAttribute{
+						Computed:    true,
+						ElementType: types.StringType,
+					},
+					"public_endpoint_enabled":     schema.BoolAttribute{Computed: true},
 					"private_prometheus_endpoint": schema.StringAttribute{Computed: true},
+					"public_prometheus_endpoint":  schema.StringAttribute{Computed: true},
 				},
 			},
 			"workspace_id": schema.StringAttribute{
@@ -111,8 +119,13 @@ func (d *smpWorkspaceDataSource) Read(ctx context.Context, req datasource.ReadRe
 			"modified_at":                 nullableTimeTypes(workspace.GetModifiedAtOk()),
 			"modified_by":                 nullableStringTypes(workspace.GetModifiedByOk()),
 			"private_acl_enabled":         nullableBoolTypes(workspace.GetPrivateAclEnabledOk()),
-			"private_acl_resources":       privateAclResourcesToList(ctx, workspace.GetPrivateAclResources(), &resp.Diagnostics),
+			"private_acl_resources":       privateAclResourcesToSet(ctx, workspace.GetPrivateAclResources(), &resp.Diagnostics),
+			"public_acl_enabled":          nullableBoolTypes(workspace.GetPublicAclEnabledOk()),
+			"public_acl_state":            nullableStringTypes(workspace.GetPublicAclStateOk()),
+			"public_ips":                  publicIpsToList(ctx, workspace.GetPublicIps(), &resp.Diagnostics),
+			"public_endpoint_enabled":     nullableBoolTypes(workspace.GetPublicEndpointEnabledOk()),
 			"private_prometheus_endpoint": nullableStringTypes(workspace.GetPrivatePrometheusEndpointOk()),
+			"public_prometheus_endpoint":  nullableStringTypes(workspace.GetPublicPrometheusEndpointOk()),
 		},
 	)
 	resp.Diagnostics.Append(diags...)

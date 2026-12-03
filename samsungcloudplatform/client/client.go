@@ -4,59 +4,66 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/backup"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/baremetal"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/baremetalblockstorage"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/billing"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/budget"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/cachestore"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/certificatemanager"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/cloudcontrol"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/cloudmonitoring"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/configinspection"
-	dc "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/directconnect"
-	dcv1d1 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/directconnectv1d1"
-	dcv1d2 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/directconnectv1d2"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/dns"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/epas"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/eventstreams"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/filestorage"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/firewall"
-	firewallv1d1 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/firewallv1d1"
-	firewallv1d2 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/firewallv1d2"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/gslb"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/iam"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/iamidentitycenter"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/loadbalancer"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/loadbalancerv1d4"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/loggingaudit"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/mariadb"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/multinodegpucluster"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/mysql"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/networklogging"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/organization"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/parallelfilestorage"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/postgresql"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/quota"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/resourcemanager"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/scr"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/searchengine"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/securitygroup"
-	securitygroupv1d1 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/securitygroupv1d1"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/servicewatch"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/ske"
-	smp "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/smp"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/sqlserver"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/vertica"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/virtualserver"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/vpc"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/vpcv1"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/vpcv1d2"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/vpcv1d3"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/vpn"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/config"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/backup"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/baremetal"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/baremetalblockstorage"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/billing"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/budget"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/cachestore"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/certificatemanager"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/cloudcontrol"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/cloudmonitoring"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/configinspection"
+	dc "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/directconnect"
+	dcv1d1 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/directconnectv1d1"
+	dcv1d2 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/directconnectv1d2"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/dns"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/epas"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/eventstreams"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/filestorage"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/firewall"
+	firewallv1d1 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/firewallv1d1"
+	firewallv1d2 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/firewallv1d2"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/gslb"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/iam"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/iamidentitycenter"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/loadbalancer"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/loadbalancerv1d4"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/loadbalancerv1d5"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/loggingaudit"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/mariadb"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/multinodegpucluster"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/mysql"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/networklogging"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/organization"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/parallelfilestorage"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/postgresql"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/queueservice"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/quota"
+	resourcemanager "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/resourcemanager"
+	resourcemanagerv1d1 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/resourcemanagerv1d1"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/scr"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/searchengine"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/securitygroup"
+	securitygroupv1d1 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/securitygroupv1d1"
+	securitygroupv1d2 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/securitygroupv1d2"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/servicewatch"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/ske"
+	smp "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/smp"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/sqlserver"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/vertica"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/virtualserver"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/vpc"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/vpcv1"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/vpcv1d2"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/vpcv1d3"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/vpcv1d4"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/vpn"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/config"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/kms"
 )
 
 // AuthStruct -
@@ -76,6 +83,7 @@ type SCPClient struct {
 	VpcV1     *vpcv1.Client
 	VpcV1Dot2 *vpcv1d2.Client
 	VpcV1Dot3 *vpcv1d3.Client
+	VpcV1Dot4 *vpcv1d4.Client
 
 	// DirectConnect
 	DirectConnect     *dc.Client
@@ -96,6 +104,7 @@ type SCPClient struct {
 	// SecurityGroup
 	SecurityGroup     *securitygroup.Client
 	SecurityGroupV1d1 *securitygroupv1d1.Client
+	SecurityGroupV1d2 *securitygroupv1d2.Client
 
 	// Kubernetes
 	Ske *ske.Client
@@ -123,19 +132,22 @@ type SCPClient struct {
 	Vertica      *vertica.Client
 
 	// Platform
-	Iam               *iam.Client
-	IamIdentityCenter *iamidentitycenter.Client
-	ResourceManager   *resourcemanager.Client
-	Billing           *billing.Client
-	Budget            *budget.Client
-	LoggingAudit      *loggingaudit.Client
-	Quota             *quota.Client
-	Organization      *organization.Client
-	CloudControl      *cloudcontrol.Client
+	Iam                   *iam.Client
+	IamIdentityCenter     *iamidentitycenter.Client
+	ResourceManager       *resourcemanager.Client
+	ResourceManagerV1Dot1 *resourcemanagerv1d1.Client
+	Billing               *billing.Client
+	Budget                *budget.Client
+	LoggingAudit          *loggingaudit.Client
+	Quota                 *quota.Client
+	Organization          *organization.Client
+	CloudControl          *cloudcontrol.Client
 
 	// LoadBalancer
 	LoadBalancer     *loadbalancer.Client
 	LoadBalancerV1d4 *loadbalancerv1d4.Client
+	LoadBalancerV1d5 *loadbalancerv1d5.Client
+
 	// Monitoring
 	CloudMonitoring *cloudmonitoring.Client
 
@@ -159,11 +171,15 @@ type SCPClient struct {
 	ServiceWatch *servicewatch.Client
 	// SMP
 	Smp *smp.Client
+
+	Kms *kms.Client
+	// QueueService
+	Queueservice *queueservice.Client
 }
 
 var AllowSDKDefaultVersion = map[string][]string{
 	// VPC
-	vpc.ServiceType: {"v1.1", "v1.2", "v1.3"},
+	vpc.ServiceType: {"v1.1", "v1.2", "v1.3", "v1.4"},
 
 	// CertificateManager V1
 	certificatemanager.ServiceType: {"v1.1"},
@@ -181,37 +197,37 @@ var AllowSDKDefaultVersion = map[string][]string{
 	networklogging.ServiceType: {"v1.0"},
 
 	// SecurityGroup
-	securitygroup.ServiceType: {"v1.0", "v1.1"},
+	securitygroup.ServiceType: {"v1.0", "v1.1", "v1.2"},
 
 	// Kubernetes
-	ske.ServiceType: {"v1.6"},
+	ske.ServiceType: {"v1.7"},
 
 	// Compute
-	virtualserver.ServiceType: {"v1.5"},
-	backup.ServiceType:        {"v1.4"},
-	baremetal.ServiceType:     {"v1.2"},
+	virtualserver.ServiceType: {"v1.6"},
+	backup.ServiceType:        {"v1.5"},
+	baremetal.ServiceType:     {"v1.3"},
 
 	// Storage
 	baremetalblockstorage.ServiceType: {"v1.4"},
 	filestorage.ServiceType:           {"v1.2"},
-	parallelfilestorage.ServiceType:   {"v1.1"},
+	parallelfilestorage.ServiceType:   {"v1.2"},
 
 	// Database
-	mysql.ServiceType:        {"v1.3"},
-	mariadb.ServiceType:      {"v1.3"},
-	postgresql.ServiceType:   {"v1.3"},
-	epas.ServiceType:         {"v1.3"},
-	sqlserver.ServiceType:    {"v1.2"},
-	cachestore.ServiceType:   {"v1.2"},
-	searchengine.ServiceType: {"v1.2"},
+	mysql.ServiceType:        {"v1.4"},
+	mariadb.ServiceType:      {"v1.4"},
+	postgresql.ServiceType:   {"v1.4"},
+	epas.ServiceType:         {"v1.4"},
+	sqlserver.ServiceType:    {"v1.3"},
+	cachestore.ServiceType:   {"v1.3"},
+	searchengine.ServiceType: {"v1.3"},
 	scr.ServiceType:          {"v1.1"},
-	eventstreams.ServiceType: {"v1.2"},
-	vertica.ServiceType:      {"v1.2"},
+	eventstreams.ServiceType: {"v1.3"},
+	vertica.ServiceType:      {"v1.3"},
 
 	// Platform
 	iam.ServiceType:               {"v1.4"},
 	iamidentitycenter.ServiceType: {"v1.6"},
-	resourcemanager.ServiceType:   {"v1.0"},
+	resourcemanager.ServiceType:   {"v1.0", "v1.1"},
 	billing.ServiceType:           {"v1.0"},
 	budget.ServiceType:            {"v1.1"},
 	loggingaudit.ServiceType:      {"v1.1"},
@@ -220,7 +236,7 @@ var AllowSDKDefaultVersion = map[string][]string{
 	cloudcontrol.ServiceType:      {"v1.2"},
 
 	// LoadBalancer
-	loadbalancer.ServiceType: {"v1.3", "v1.4"},
+	loadbalancer.ServiceType: {"v1.3", "v1.4", "v1.5"},
 
 	// Monitoring
 	cloudmonitoring.ServiceType: {"v1.0"},
@@ -237,12 +253,15 @@ var AllowSDKDefaultVersion = map[string][]string{
 	// Multi-node GPU Cluster
 	multinodegpucluster.ServiceType: {"v1.3"},
 	// ServiceWatch
-	servicewatch.ServiceType: {"v1.5"},
+	servicewatch.ServiceType: {"v1.6"},
 	// SMP
 	smp.ServiceType: {"v1.0"},
+	// QueueService
+	queueservice.ServiceType: {"v1.3"},
 
 	// Misc.
 
+	kms.ServiceType: {"v1.5"},
 }
 
 func NewDefaultConfig(config *config.ProviderConfig, serviceType string) *scpsdk.Configuration {
@@ -275,7 +294,7 @@ func NewDefaultConfig(config *config.ProviderConfig, serviceType string) *scpsdk
 		},
 
 		DefaultHeader: make(map[string]string),
-		UserAgent:     "scpclient/0.0.1",
+		UserAgent:     "terraform-provider/" + common.GetProviderVersion(),
 	}
 
 	return cfg
@@ -292,6 +311,7 @@ func NewSCPClient(providerConfig *config.ProviderConfig) (*SCPClient, error) {
 		VpcV1:     vpcv1.NewClient(NewDefaultConfig(providerConfig, vpcv1.ServiceType)),
 		VpcV1Dot2: vpcv1d2.NewClient(NewDefaultConfig(providerConfig, vpcv1d2.ServiceType)),
 		VpcV1Dot3: vpcv1d3.NewClient(NewDefaultConfig(providerConfig, vpcv1d3.ServiceType)),
+		VpcV1Dot4: vpcv1d4.NewClient(NewDefaultConfig(providerConfig, vpcv1d4.ServiceType)),
 
 		// DirectConnect
 		DirectConnect:     dc.NewClient(NewDefaultConfig(providerConfig, dc.ServiceType)),
@@ -312,6 +332,7 @@ func NewSCPClient(providerConfig *config.ProviderConfig) (*SCPClient, error) {
 		// SecurityGroup
 		SecurityGroup:     securitygroup.NewClient(NewDefaultConfig(providerConfig, securitygroup.ServiceType)),
 		SecurityGroupV1d1: securitygroupv1d1.NewClient(NewDefaultConfig(providerConfig, securitygroupv1d1.ServiceType)),
+		SecurityGroupV1d2: securitygroupv1d2.NewClient(NewDefaultConfig(providerConfig, securitygroupv1d2.ServiceType)),
 
 		// Kubernetes
 		Ske: ske.NewClient(NewDefaultConfig(providerConfig, ske.ServiceType)),
@@ -338,18 +359,21 @@ func NewSCPClient(providerConfig *config.ProviderConfig) (*SCPClient, error) {
 		Vertica:      vertica.NewClient(NewDefaultConfig(providerConfig, vertica.ServiceType)),
 
 		// Platform
-		Iam:               iam.NewClient(NewDefaultConfig(providerConfig, iam.ServiceType)),
-		IamIdentityCenter: iamidentitycenter.NewClient(NewDefaultConfig(providerConfig, iamidentitycenter.ServiceType)),
-		ResourceManager:   resourcemanager.NewClient(NewDefaultConfig(providerConfig, resourcemanager.ServiceType)),
-		Billing:           billing.NewClient((NewDefaultConfig(providerConfig, billing.ServiceType))),
-		Budget:            budget.NewClient((NewDefaultConfig(providerConfig, budget.ServiceType))),
-		Quota:             quota.NewClient(NewDefaultConfig(providerConfig, quota.ServiceType)),
-		Organization:      organization.NewClient(NewDefaultConfig(providerConfig, organization.ServiceType)),
-		CloudControl:      cloudcontrol.NewClient(NewDefaultConfig(providerConfig, cloudcontrol.ServiceType)),
+		Iam:                   iam.NewClient(NewDefaultConfig(providerConfig, iam.ServiceType)),
+		IamIdentityCenter:     iamidentitycenter.NewClient(NewDefaultConfig(providerConfig, iamidentitycenter.ServiceType)),
+		ResourceManager:       resourcemanager.NewClient(NewDefaultConfig(providerConfig, resourcemanager.ServiceType)),
+		ResourceManagerV1Dot1: resourcemanagerv1d1.NewClient(NewDefaultConfig(providerConfig, resourcemanagerv1d1.ServiceType)),
+		Billing:               billing.NewClient((NewDefaultConfig(providerConfig, billing.ServiceType))),
+		Budget:                budget.NewClient((NewDefaultConfig(providerConfig, budget.ServiceType))),
+		Quota:                 quota.NewClient(NewDefaultConfig(providerConfig, quota.ServiceType)),
+		Organization:          organization.NewClient(NewDefaultConfig(providerConfig, organization.ServiceType)),
+		CloudControl:          cloudcontrol.NewClient(NewDefaultConfig(providerConfig, cloudcontrol.ServiceType)),
 
 		// LoadBalancer
 		LoadBalancer:     loadbalancer.NewClient(NewDefaultConfig(providerConfig, loadbalancer.ServiceType)),
 		LoadBalancerV1d4: loadbalancerv1d4.NewClient(NewDefaultConfig(providerConfig, loadbalancer.ServiceType)),
+		LoadBalancerV1d5: loadbalancerv1d5.NewClient(NewDefaultConfig(providerConfig, loadbalancer.ServiceType)),
+
 		// Monitoring
 		CloudMonitoring: cloudmonitoring.NewClient(NewDefaultConfig(providerConfig, cloudmonitoring.ServiceType)),
 
@@ -376,6 +400,10 @@ func NewSCPClient(providerConfig *config.ProviderConfig) (*SCPClient, error) {
 		ServiceWatch: servicewatch.NewClient(NewDefaultConfig(providerConfig, servicewatch.ServiceType)),
 		// SMP
 		Smp: smp.NewClient(NewDefaultConfig(providerConfig, smp.ServiceType)),
+		// QueueService
+		Queueservice: queueservice.NewClient(NewDefaultConfig(providerConfig, queueservice.ServiceType)),
+
+		Kms: kms.NewClient(NewDefaultConfig(providerConfig, kms.ServiceType)),
 	}
 
 	return client, nil

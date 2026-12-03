@@ -6,25 +6,25 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/vpn"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpvpn "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/vpn/1.1"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/vpn"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpvpn "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/vpn/1.1"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 // Ensure the implementation satisfies the expected interfaces.
 var (
-	_ resource.Resource              = &vpnVpnGatewayResource{}
-	_ resource.ResourceWithConfigure = &vpnVpnGatewayResource{}
+	_ resource.Resource                = &vpnVpnGatewayResource{}
+	_ resource.ResourceWithConfigure   = &vpnVpnGatewayResource{}
 	_ resource.ResourceWithImportState = &vpnVpnGatewayResource{}
 )
 
@@ -64,7 +64,7 @@ func (r *vpnVpnGatewayResource) Schema(_ context.Context, _ resource.SchemaReque
 					"  - constraints: maxLength: 40",
 				Optional: true,
 				Computed: true,
-				Default: stringdefault.StaticString(""),
+				Default:  stringdefault.StaticString(""),
 			},
 			common.ToSnakeCase("IpAddress"): schema.StringAttribute{
 				Description: "The IP address assigned to the resource.\n" +
@@ -228,6 +228,7 @@ func (r *vpnVpnGatewayResource) Create(ctx context.Context, req resource.CreateR
 	vpnGateway := data.VpnGateway
 	plan.Id = types.StringValue(vpnGateway.Id)
 	diags = resp.State.Set(ctx, plan)
+	resp.Diagnostics.Append(diags...)
 
 	err = waitForVpnGatewayStatus(ctx, r.client, vpnGateway.Id, []string{}, []string{"ACTIVE"})
 	if err != nil {
@@ -434,5 +435,5 @@ func waitForVpnGatewayStatus(ctx context.Context, vpnClient *vpn.Client, id stri
 
 // ImportState imports an existing resource into Terraform state using its ID.
 func (r *vpnVpnGatewayResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-  resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }

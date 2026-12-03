@@ -3,7 +3,7 @@ package loadbalancerv1d4
 import (
 	"context"
 
-	loadbalancer "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/loadbalancer/1.4"
+	loadbalancer "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/loadbalancer/1.4"
 )
 
 // GetLbMembersV1d4 retrieves the list of LB members for a given server group using the v1.4 API.

@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/vertica"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/database"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/vertica"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/database"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -188,6 +188,16 @@ func (d *verticaClusterDataSource) Schema(_ context.Context, _ datasource.Schema
 												MarkdownDescription: "Volume type\n  - example: SSD",
 												Computed:            true,
 											},
+											common.ToSnakeCase("MaxIops"): schema.Int32Attribute{
+												Description:         "Max IOPS (only for SSD_Provisioned volume type)\n  - example: 5000",
+												MarkdownDescription: "Max IOPS (only for SSD_Provisioned volume type)\n  - example: 5000",
+												Computed:            true,
+											},
+											common.ToSnakeCase("MaxThroughput"): schema.Int32Attribute{
+												Description:         "Max throughput in MB/s (only for SSD_Provisioned volume type)\n  - example: 250",
+												MarkdownDescription: "Max throughput in MB/s (only for SSD_Provisioned volume type)\n  - example: 250",
+												Computed:            true,
+											},
 										},
 									},
 								},
@@ -214,6 +224,16 @@ func (d *verticaClusterDataSource) Schema(_ context.Context, _ datasource.Schema
 											common.ToSnakeCase("PublicIpId"): schema.StringAttribute{
 												Description:         "Public IP ID\n  - example: 90a68b14850741598ecacd0eb190873e",
 												MarkdownDescription: "Public IP ID\n  - example: 90a68b14850741598ecacd0eb190873e",
+												Computed:            true,
+											},
+											common.ToSnakeCase("ZoneName"): schema.StringAttribute{
+												Description:         "Zone name where the instance is deployed\n  - example: kr-west1-a",
+												MarkdownDescription: "Zone name where the instance is deployed\n  - example: kr-west1-a",
+												Computed:            true,
+											},
+											common.ToSnakeCase("LocalIpAddress"): schema.StringAttribute{
+												Description:         "Local IP address allocated in the Local Subnet\n  - example: 192.168.10.10",
+												MarkdownDescription: "Local IP address allocated in the Local Subnet\n  - example: 192.168.10.10",
 												Computed:            true,
 											},
 										},
@@ -276,6 +296,11 @@ func (d *verticaClusterDataSource) Schema(_ context.Context, _ datasource.Schema
 					common.ToSnakeCase("SubnetId"): schema.StringAttribute{
 						Description:         "Subnet ID\n  - example: 0c6d633730a9470c9cb3c66be1bc9249",
 						MarkdownDescription: "Subnet ID\n  - example: 0c6d633730a9470c9cb3c66be1bc9249",
+						Computed:            true,
+					},
+					common.ToSnakeCase("LocalSubnetId"): schema.StringAttribute{
+						Description:         "Local Subnet ID for the heartbeat network\n  - example: 0c6d633730a9470c9cb3c66be1bc9249",
+						MarkdownDescription: "Local Subnet ID for the heartbeat network\n  - example: 0c6d633730a9470c9cb3c66be1bc9249",
 						Computed:            true,
 					},
 					common.ToSnakeCase("Timezone"): schema.StringAttribute{
@@ -383,11 +408,13 @@ func (d *verticaClusterDataSource) Read(ctx context.Context, req datasource.Read
 		var BlockStorage []database.BlockStorageGroup
 		for _, blockStorage := range instanceGroup.BlockStorageGroups {
 			BlockStorage = append(BlockStorage, database.BlockStorageGroup{
-				Id:         types.StringValue(blockStorage.Id),
-				Name:       types.StringValue(blockStorage.Name),
-				RoleType:   types.StringValue(string(blockStorage.RoleType)),
-				SizeGb:     types.Int32Value(blockStorage.SizeGb),
-				VolumeType: types.StringValue(string(blockStorage.VolumeType)),
+				Id:            types.StringValue(blockStorage.Id),
+				Name:          types.StringValue(blockStorage.Name),
+				RoleType:      types.StringValue(string(blockStorage.RoleType)),
+				SizeGb:        types.Int32Value(blockStorage.SizeGb),
+				VolumeType:    types.StringValue(string(blockStorage.VolumeType)),
+				MaxIops:       types.Int32PointerValue(blockStorage.MaxIops.Get()),
+				MaxThroughput: types.Int32PointerValue(blockStorage.MaxThroughput.Get()),
 			})
 		}
 
@@ -398,6 +425,8 @@ func (d *verticaClusterDataSource) Read(ctx context.Context, req datasource.Read
 				RoleType:         types.StringValue(string(instance.RoleType)),
 				ServiceIpAddress: types.StringPointerValue(instance.ServiceIpAddress.Get()),
 				PublicIpId:       types.StringPointerValue(instance.PublicIpId.Get()),
+				ZoneName:         types.StringPointerValue(instance.Zone.Get()),
+				LocalIpAddress:   types.StringPointerValue(instance.LocalIpAddress.Get()),
 			})
 		}
 
@@ -436,6 +465,7 @@ func (d *verticaClusterDataSource) Read(ctx context.Context, req datasource.Read
 		InitConfigOption:          initConfigOption,
 		InstanceCount:             types.Int32PointerValue(data.InstanceCount),
 		InstanceGroups:            InstanceGroups,
+		LocalSubnetId:             types.StringPointerValue(data.LocalSubnetId),
 		MaintenanceOption:         MaintenanceOption,
 		Name:                      types.StringValue(data.Name),
 		ProductType:               types.StringValue(string(data.ProductType)),

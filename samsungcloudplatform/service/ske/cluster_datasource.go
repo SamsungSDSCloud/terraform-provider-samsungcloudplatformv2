@@ -6,10 +6,10 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/ske"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpske "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/ske/1.6"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/ske"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpske "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/ske/1.7"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -113,6 +113,25 @@ func (d *skeClusterDataSource) Schema(_ context.Context, _ datasource.SchemaRequ
 						Computed:            true,
 						Description:         "List of linked resources associated with the cluster\n  - example: {id='res-12345678', name='my-resource', type='fs'}",
 						MarkdownDescription: "List of linked resources associated with the cluster\n  - example: {id='res-12345678', name='my-resource', type='fs'}",
+					},
+					"deletion_protected_nodepools": schema.ListNestedAttribute{
+						NestedObject: schema.NestedAttributeObject{
+							Attributes: map[string]schema.Attribute{
+								"id": schema.StringAttribute{
+									Computed:            true,
+									Description:         "Nodepool ID with deletion protection enabled\n  - example: 8d7a4835-1aea-4291-9c61-1a865736b392",
+									MarkdownDescription: "Nodepool ID with deletion protection enabled\n  - example: 8d7a4835-1aea-4291-9c61-1a865736b392",
+								},
+								"name": schema.StringAttribute{
+									Computed:            true,
+									Description:         "Nodepool Name with deletion protection enabled\n  - example: my-protected-nodepool",
+									MarkdownDescription: "Nodepool Name with deletion protection enabled\n  - example: my-protected-nodepool",
+								},
+							},
+						},
+						Computed:            true,
+						Description:         "List of nodepools with deletion protection enabled in the cluster\n  - example: {id='8d7a4835-1aea-4291-9c61-1a865736b392', name='my-protected-nodepool'}",
+						MarkdownDescription: "List of nodepools with deletion protection enabled in the cluster\n  - example: {id='8d7a4835-1aea-4291-9c61-1a865736b392', name='my-protected-nodepool'}",
 					},
 					"managed_security_group": schema.SingleNestedAttribute{
 						Attributes: map[string]schema.Attribute{
@@ -330,10 +349,17 @@ func (d *skeClusterDataSource) Read(ctx context.Context, req datasource.ReadRequ
 	}
 
 	clusterModel := ske.Cluster{
-		Id:                                    types.StringValue(cluster.Id),
-		Name:                                  types.StringValue(cluster.Name),
-		AccountId:                             types.StringValue(cluster.AccountId),
-		AdditionalSubnetIdList:                func() types.List { v, _ := types.ListValueFrom(ctx, types.StringType, func() []string { ids := make([]string, len(cluster.AdditionalSubnetIdList)); copy(ids, cluster.AdditionalSubnetIdList); return ids }()); return v }(),
+		Id:        types.StringValue(cluster.Id),
+		Name:      types.StringValue(cluster.Name),
+		AccountId: types.StringValue(cluster.AccountId),
+		AdditionalSubnetIdList: func() types.List {
+			v, _ := types.ListValueFrom(ctx, types.StringType, func() []string {
+				ids := make([]string, len(cluster.AdditionalSubnetIdList))
+				copy(ids, cluster.AdditionalSubnetIdList)
+				return ids
+			}())
+			return v
+		}(),
 		KubernetesVersion:                     types.StringValue(cluster.KubernetesVersion),
 		ClusterNamespace:                      types.StringValue(cluster.ClusterNamespace),
 		MaxNodeCount:                          types.Int32PointerValue(cluster.MaxNodeCount.Get()),
@@ -356,6 +382,7 @@ func (d *skeClusterDataSource) Read(ctx context.Context, req datasource.ReadRequ
 		Status:                                types.StringValue(cluster.Status),
 		ServiceWatchLoggingEnabled:            types.BoolValue(cluster.ServiceWatchLoggingEnabled),
 		LinkedResources:                       convertLinkedResourcesFromSDK(cluster.LinkedResources),
+		DeletionProtectedNodepools:            convertDeletionProtectedNodepoolsFromSDK(cluster.DeletionProtectedNodepools),
 	}
 	clusterObjectValue, _ := types.ObjectValueFrom(ctx, clusterModel.AttributeTypes(), clusterModel)
 	state.Cluster = clusterObjectValue

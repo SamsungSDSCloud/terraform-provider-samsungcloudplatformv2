@@ -3,10 +3,11 @@ package iam
 import (
 	"context"
 	"fmt"
+	"strings"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/iam"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/iam"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -19,6 +20,8 @@ var (
 	_ datasource.DataSource              = &iamPolicyDataSources{}
 	_ datasource.DataSourceWithConfigure = &iamPolicyDataSources{}
 )
+
+const exampleUserEmail = "  - example : 'user@example.com'"
 
 func NewIamPolicyDataSources() datasource.DataSource { return &iamPolicyDataSources{} }
 
@@ -57,6 +60,7 @@ func (d *iamPolicyDataSources) Schema(_ context.Context, _ datasource.SchemaRequ
 		Attributes: map[string]schema.Attribute{
 			"size": schema.Int32Attribute{
 				Optional: true,
+				Computed: true,
 				Description: "Size (between 1 and 10000)\n" +
 					"  - example : 100",
 				Validators: []validator.Int32{
@@ -65,16 +69,63 @@ func (d *iamPolicyDataSources) Schema(_ context.Context, _ datasource.SchemaRequ
 			},
 			"page": schema.Int32Attribute{
 				Optional: true,
+				Computed: true,
 				Description: "Page (between 0 and 10000)\n" +
 					"  - example : 0",
 				Validators: []validator.Int32{
 					int32validator.Between(0, 10000),
 				},
 			},
+			"total_count": schema.Int32Attribute{
+				Computed: true,
+				Description: "Total number of policies.\n" +
+					"  - example : 20",
+			},
 			"sort": schema.StringAttribute{
 				Optional: true,
+				Computed: true,
 				Description: "Sort order for results.\n" +
 					"  - example : 'createdAt,desc'",
+			},
+			"account_id": schema.StringAttribute{
+				Optional: true,
+				Description: "Filter by account ID.\n" +
+					"  - example : '05c637cbb79a4a54937c844e36734e21'",
+			},
+			"service_type": schema.StringAttribute{
+				Optional: true,
+				Description: "Filter by service type.\n" +
+					"  - example : 'iam'",
+			},
+			"creator_name": schema.StringAttribute{
+				Optional: true,
+				Description: "Filter by creator name.\n" +
+					"  - example : 'John Doe'",
+			},
+			"creator_email": schema.StringAttribute{
+				Optional: true,
+				Description: "Filter by creator email.\n" +
+					exampleUserEmail,
+			},
+			"modifier_name": schema.StringAttribute{
+				Optional: true,
+				Description: "Filter by modifier name.\n" +
+					"  - example : 'John Doe'",
+			},
+			"modifier_email": schema.StringAttribute{
+				Optional: true,
+				Description: "Filter by modifier email.\n" +
+					exampleUserEmail,
+			},
+			"exclude_group_id": schema.StringAttribute{
+				Optional: true,
+				Description: "Exclude policies bound to this group ID.\n" +
+					"  - example : 'grp-1234567890abcdef'",
+			},
+			"exclude_user_id": schema.StringAttribute{
+				Optional: true,
+				Description: "Exclude policies bound to this user ID.\n" +
+					"  - example : 'usr-1234567890abcdef'",
 			},
 			"id": schema.StringAttribute{
 				Optional: true,
@@ -111,12 +162,12 @@ func (d *iamPolicyDataSources) Schema(_ context.Context, _ datasource.SchemaRequ
 						"created_by": schema.StringAttribute{
 							Computed: true,
 							Description: "User who created the policy.\n" +
-								"  - example : 'user@example.com'",
+								exampleUserEmail,
 						},
 						"creator_email": schema.StringAttribute{
 							Computed: true,
 							Description: "Email of the user who created the policy.\n" +
-								"  - example : 'user@example.com'",
+								exampleUserEmail,
 						},
 						"creator_name": schema.StringAttribute{
 							Computed: true,
@@ -151,12 +202,12 @@ func (d *iamPolicyDataSources) Schema(_ context.Context, _ datasource.SchemaRequ
 						"modified_by": schema.StringAttribute{
 							Computed: true,
 							Description: "User who last modified the policy.\n" +
-								"  - example : 'user@example.com'",
+								exampleUserEmail,
 						},
 						"modifier_email": schema.StringAttribute{
 							Computed: true,
 							Description: "Email of the user who last modified the policy.\n" +
-								"  - example : 'user@example.com'",
+								exampleUserEmail,
 						},
 						"modifier_name": schema.StringAttribute{
 							Computed: true,
@@ -192,7 +243,7 @@ func (d *iamPolicyDataSources) Schema(_ context.Context, _ datasource.SchemaRequ
 									"created_by": schema.StringAttribute{
 										Computed: true,
 										Description: "User who created the policy version.\n" +
-											"  - example : 'user@example.com'",
+											exampleUserEmail,
 									},
 									"id": schema.StringAttribute{
 										Computed: true,
@@ -207,7 +258,7 @@ func (d *iamPolicyDataSources) Schema(_ context.Context, _ datasource.SchemaRequ
 									"modified_by": schema.StringAttribute{
 										Computed: true,
 										Description: "User who last modified the policy version.\n" +
-											"  - example : 'user@example.com'",
+											exampleUserEmail,
 									},
 									"policy_document": schema.SingleNestedAttribute{
 										Computed: true,
@@ -345,6 +396,11 @@ func (d *iamPolicyDataSources) Read(ctx context.Context, req datasource.ReadRequ
 		)
 		return
 	}
+
+	state.TotalCount = types.Int32Value(data.Count)
+	state.Page = types.Int32Value(data.Page)
+	state.Size = types.Int32Value(data.Size)
+	state.Sort = types.StringValue(strings.Join(data.Sort, ","))
 
 	// policies
 	policies, hasError := getPolicies(ctx, data.Policies)

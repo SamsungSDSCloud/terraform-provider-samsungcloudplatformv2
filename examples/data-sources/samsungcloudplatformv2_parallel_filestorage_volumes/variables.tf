@@ -18,5 +18,10 @@ variable "name" {
   default = ""
 }
 
+variable "type_name" {
+  type    = string
+  default = ""
+}
+
 
 

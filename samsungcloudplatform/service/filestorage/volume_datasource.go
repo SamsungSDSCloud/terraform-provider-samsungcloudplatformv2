@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/filestorage"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/filestorage"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -103,9 +103,8 @@ func VolumeDataSourceSchema() schema.Schema {
 			},
 			"type_name": schema.StringAttribute{
 				Computed: true,
-				Description: "Volume Type Name \n" +
-					"  - example: 'HDD' \n" +
-					"  - pattern: `^(HDD|SSD|HighPerformanceSSD|SSD_SAP_S|SSD_SAP_E)$` \n",
+				Description: "Volume Type Name, e.g. HDD, SSD, HighPerformanceSSD, SSD_SAP_S, SSD_SAP_E. Available values depend on the environment and product. \n" +
+					"  - example: 'HDD' \n",
 			},
 			"usage": schema.Int64Attribute{
 				Computed: true,

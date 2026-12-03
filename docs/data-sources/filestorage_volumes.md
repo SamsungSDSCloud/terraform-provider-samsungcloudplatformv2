@@ -60,20 +60,17 @@ variable "type_name" {
 
 - `limit` (Number) Limit 
   - example : 20
-- `name` (String) Volume Name 
+- `name` (String) Volume Name to search for. Partial, case-sensitive match against the actual volume name on the server, which includes the suffix appended by the server (see `name_uuid` of the volume resource). 
   - example : 'my_volume' 
-  - maxLength: 21  
-  - minLength: 3  
-  - pattern: `^[a-z]([a-z0-9_]){2,20}$`
+  - minLength: 1
 - `offset` (Number) Offset 
   - example : 0 
   - maximum: 10000  
   - minimum: 0
 - `sort` (String) Sort 
   - example : 'created_at:asc'
-- `type_name` (String) The storage tier type for filtering volumes. Valid values: HDD (standard HDD), SSD (solid-state drive), HighPerformanceSSD (high-performance SSD), SSD_SAP_S (SAP standard), SSD_SAP_E (SAP enterprise). 
-  - example: 'HDD' 
-  - pattern: `^(HDD|SSD|HighPerformanceSSD|SSD_SAP_S|SSD_SAP_E)$`
+- `type_name` (String) The storage tier type for filtering volumes, e.g. HDD (standard HDD), SSD (solid-state drive), HighPerformanceSSD (high-performance SSD), SSD_SAP_S (SAP standard), SSD_SAP_E (SAP enterprise). Available values depend on the environment and product. 
+  - example: 'HDD'
 
 ### Read-Only
 

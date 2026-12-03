@@ -295,6 +295,13 @@ Required:
 - `volume_type` (String) Volume type 
   - example: 'SSD'
 
+Optional:
+
+- `max_iops` (Number) Max IOPS (Required when VolumeType=SSD_Provisioned, 5000~20000)
+  - example: 5000
+- `max_throughput` (Number) Max throughput in MB/s (Required when VolumeType=SSD_Provisioned, 250~1000)
+  - example: 250
+
 Read-Only:
 
 - `id` (String) Block storage group ID
@@ -318,9 +325,12 @@ Optional:
   - example: YOUR RESOURCE'S PUBLIC_IP_ID
 - `service_ip_address` (String) User subnet IP address
   - example: 192.168.4.22
+- `zone_name` (String) Zone name to deploy the instance. If not specified, the default zone is used.
+  - example: kr-west1-a
 
 Read-Only:
 
+- `local_ip_address` (String) Local IP address. Not applicable to Search Engine; always null.
 - `name` (String) Instance name
   - example: test001
 

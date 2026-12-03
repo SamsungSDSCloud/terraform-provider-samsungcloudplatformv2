@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/ske"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpske "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/ske/1.6"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/ske"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpske "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/ske/1.7"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -253,6 +253,25 @@ func ClusterResourceSchema() schema.Schema {
 						Computed:            true,
 						Description:         "List of linked resources associated with the cluster\n  - example: {id='res-12345678', name='my-resource', type='fs'}",
 						MarkdownDescription: "List of linked resources associated with the cluster\n  - example: {id='res-12345678', name='my-resource', type='fs'}",
+					},
+					"deletion_protected_nodepools": schema.ListNestedAttribute{
+						NestedObject: schema.NestedAttributeObject{
+							Attributes: map[string]schema.Attribute{
+								"id": schema.StringAttribute{
+									Computed:            true,
+									Description:         "Nodepool ID with deletion protection enabled\n  - example: 8d7a4835-1aea-4291-9c61-1a865736b392",
+									MarkdownDescription: "Nodepool ID with deletion protection enabled\n  - example: 8d7a4835-1aea-4291-9c61-1a865736b392",
+								},
+								"name": schema.StringAttribute{
+									Computed:            true,
+									Description:         "Nodepool Name with deletion protection enabled\n  - example: my-protected-nodepool",
+									MarkdownDescription: "Nodepool Name with deletion protection enabled\n  - example: my-protected-nodepool",
+								},
+							},
+						},
+						Computed:            true,
+						Description:         "List of nodepools with deletion protection enabled in the cluster\n  - example: {id='8d7a4835-1aea-4291-9c61-1a865736b392', name='my-protected-nodepool'}",
+						MarkdownDescription: "List of nodepools with deletion protection enabled in the cluster\n  - example: {id='8d7a4835-1aea-4291-9c61-1a865736b392', name='my-protected-nodepool'}",
 					},
 					"managed_security_group": schema.SingleNestedAttribute{
 						Attributes: map[string]schema.Attribute{
@@ -678,10 +697,17 @@ func (r *skeClusterResource) Read(ctx context.Context, req resource.ReadRequest,
 	}
 
 	clusterModel := ske.Cluster{
-		Id:                                    types.StringValue(cluster.Id),
-		Name:                                  types.StringValue(cluster.Name),
-		AccountId:                             types.StringValue(cluster.AccountId),
-		AdditionalSubnetIdList:                func() types.List { v, _ := types.ListValueFrom(ctx, types.StringType, func() []string { ids := make([]string, len(cluster.AdditionalSubnetIdList)); copy(ids, cluster.AdditionalSubnetIdList); return ids }()); return v }(),
+		Id:        types.StringValue(cluster.Id),
+		Name:      types.StringValue(cluster.Name),
+		AccountId: types.StringValue(cluster.AccountId),
+		AdditionalSubnetIdList: func() types.List {
+			v, _ := types.ListValueFrom(ctx, types.StringType, func() []string {
+				ids := make([]string, len(cluster.AdditionalSubnetIdList))
+				copy(ids, cluster.AdditionalSubnetIdList)
+				return ids
+			}())
+			return v
+		}(),
 		KubernetesVersion:                     types.StringValue(cluster.KubernetesVersion),
 		ClusterNamespace:                      types.StringValue(cluster.ClusterNamespace),
 		MaxNodeCount:                          types.Int32PointerValue(cluster.MaxNodeCount.Get()),
@@ -704,6 +730,7 @@ func (r *skeClusterResource) Read(ctx context.Context, req resource.ReadRequest,
 		Status:                                types.StringValue(cluster.Status),
 		ServiceWatchLoggingEnabled:            types.BoolValue(cluster.GetServiceWatchLoggingEnabled()),
 		LinkedResources:                       convertLinkedResourcesFromSDK(cluster.LinkedResources),
+		DeletionProtectedNodepools:            convertDeletionProtectedNodepoolsFromSDK(cluster.DeletionProtectedNodepools),
 	}
 	clusterObjectValue, diags := types.ObjectValueFrom(ctx, clusterModel.AttributeTypes(), clusterModel)
 	resp.Diagnostics.Append(diags...)
@@ -1100,15 +1127,9 @@ func (r *skeClusterResource) syncLinkedResources(ctx context.Context, state ske.
 	return nil
 }
 
-// clusterNestedVolatile lists nested cluster fields an update can change; they stay unknown.
-// Every nested field must be in this list or in clusterNestedKeep (checked by tests).
-var clusterNestedVolatile = []string{
-	"status", "node_count", "max_node_count", "modified_at", "modified_by",
-	"private_endpoint_url", "private_kubeconfig_download_yn", "public_endpoint_url", "public_kubeconfig_download_yn",
-}
-
 // clusterNestedKeep reports, per nested cluster field, whether the state value is kept:
 // fields fixed at creation always, fields that mirror an input while the input is unchanged.
+// Fields not listed stay unknown; tests require each of them to be listed as volatile.
 func clusterNestedKeep(plan, state ske.ClusterResource) map[string]bool {
 	return map[string]bool{
 		"id":                     true,

@@ -25,7 +25,8 @@ resource "samsungcloudplatformv2_baremetal_baremetal" "baremetal" {
   placement_group_name = var.placement_group_name
   region_id = var.region_id
   server_details = var.server_details
-  subnet_id = var.subnet_id
+  server_role = var.server_role
+  subnets = var.subnets
   use_placement_group = var.use_placement_group
   vpc_id = var.vpc_id
   tags = var.tags
@@ -76,9 +77,16 @@ variable "region_id" {
   default = "ENTER YOUR RESOURCE'S REGION_ID"
 }
 
-variable "subnet_id" {
+variable "server_role" {
   type    = string
-  default = "ENTER YOUR RESOURCE'S SUBNET_ID"
+  default = "bm_standard"
+}
+
+variable "subnets" {
+  type = map(string)
+  default = {
+    srv-v = "8383d53ecf8e48389be0fb4f4baf3e07"
+  }
 }
 
 variable "use_placement_group" {
@@ -92,28 +100,37 @@ variable "vpc_id" {
 }
 
 variable "server_details" {
-  type = list(object({
-    bare_metal_local_subnet_id         = optional(string)
-    bare_metal_local_subnet_ip_address = optional(string)
-    bare_metal_server_name             = string
-    ip_address                         = optional(string)
-    nat_enabled                        = bool
-    public_ip_address_id               = string
-    server_type_id                     = string
-    state                              = optional(string)
-    zone                               = string
+  type = map(object({
+    server_type_id = string
+    zone           = string
+    state          = optional(string)
+    subnet_ips = map(object({
+      ip_address           = optional(string)
+      nat_enabled          = optional(bool)
+      public_ip_address_id = optional(string)
+    }))
+    local_disk_type = optional(string)
+    local_disk_partitions = optional(list(object({
+      mount_point    = string
+      partition_name = optional(string)
+      partition_size = number
+      partition_type = string
+    })))
   }))
-  default = [{
-    bare_metal_local_subnet_id         = "ENTER YOUR RESOURCE'S BARE_METAL_LOCAL_SUBNET_ID"
-    bare_metal_local_subnet_ip_address = ""
-    bare_metal_server_name             = "terraform-test01"
-    ip_address                         = "192.168.1.3"
-    nat_enabled                        = false
-    public_ip_address_id               = "ENTER YOUR RESOURCE'S PUBLIC_IP_ADDRESS_ID"
-    server_type_id                     = "ENTER YOUR RESOURCE'S SERVER_TYPE_ID"
-    state                              = "RUNNING"
-    zone                               = "kr-west1-a"
-  }]
+  default = {
+    terraform-test01 = {
+      server_type_id = "ENTER YOUR RESOURCE'S SERVER_TYPE_ID"
+      state          = "RUNNING"
+      subnet_ips = {
+        srv-v = {
+          ip_address           = "192.168.1.3"
+          nat_enabled          = false
+          public_ip_address_id = "ENTER YOUR RESOURCE'S PUBLIC_IP_ADDRESS_ID"
+        }
+      }
+      zone = "kr-west1-a"
+    }
+  }
 }
 
 variable "tags" {
@@ -154,12 +171,18 @@ variable "delete_timeouts" {
   - pattern: ^[A-Za-z0-9@$!%*#&]+$
 - `region_id` (String) Region ID
   - example: YOUR RESOURCE'S REGION_ID
-- `server_details` (Attributes List) Detailed settings for each server
-  - example: [{bare_metal_server_name='bm-server', server_type_id='YOUR RESOURCE'S SERVER_TYPE_ID', nat_enabled='false'}]
-  - maxLength: 20
-  - minLength: 1 (see [below for nested schema](#nestedatt--server_details))
-- `subnet_id` (String) Subnet ID
-  - example: YOUR RESOURCE'S SUBNET_ID
+- `server_details` (Attributes Map) Detailed settings for each server. The map key is the Bare Metal Server name. The name rules are different for Windows image types and linux image types.
+  - example: {"bmserver-001" = {server_type_id='YOUR RESOURCE'S SERVER_TYPE_ID', zone='kr-west1-a', subnet_ips={"srv-v" = {}}}}
+  - minLength(name): 3
+  - maxLength(name, for window): 15
+  - maxLength(name, for linux): 28
+  - pattern(name, for window): ^[a-z][a-z0-9-]{1,13}[a-z0-9]$
+  - pattern(name, for linux): ^[a-z][a-z0-9-]{1,26}[a-z0-9]$
+  - maxItems: 20
+  - minItems: 1 (see [below for nested schema](#nestedatt--server_details))
+- `subnets` (Map of String) Subnet ID per subnet role. The map key is the subnet role type and 'srv-v' is required.
+  - example: {"srv-v" = "ab313c43291e4b678f4bacffe10768ae"}
+  - key pattern: srv-v | admin-v | drrep-v | nas-v | lcsub-v | interconn-v | bak-v | iscsi-v | fnas-bak-v | pfs-v
 - `vpc_id` (String) VPC ID
   - example: YOUR RESOURCE'S VPC_ID
 
@@ -175,6 +198,9 @@ variable "delete_timeouts" {
   - maxLength: 15
   - minLength: 3
   - pattern: ^[a-z][a-z0-9-]{1,13}[a-z0-9]$
+- `server_role` (String) Server role
+  - example: bm_standard
+  - pattern: bm_standard | bm_sap_ps_scaleup | bm_sap_ps_scaleout
 - `tags` (Map of String) A map of key-value pairs representing tags for the resource.
   - Keys must be a maximum of 128 characters.
   - Values must be a maximum of 256 characters.
@@ -196,8 +222,6 @@ variable "delete_timeouts" {
   - example: 2024-05-17T00:23:17Z
 - `modified_by` (String) Modified by
   - example: YOUR RESOURCE'S MODIFIED_BY
-- `network_id` (String) Subnet ID
-  - example: YOUR RESOURCE'S NETWORK_ID
 - `os_type` (String) OS type
   - example: WINDOWS
 - `root_account` (String) Root Account
@@ -210,30 +234,22 @@ variable "delete_timeouts" {
 
 Required:
 
-- `bare_metal_server_name` (String) Bare Metal Server name. The rules are different for Windows image types and linux image types.
-  - example: bmserver-001
-  - minLength: 3
-  - maxLength(for window): 15
-  - maxLength(for linux): 28
-  - pattern(for window): ^[a-z][a-z0-9-]{1,13}[a-z0-9]$
-  - pattern(for linux): ^[a-z][a-z0-9-]{1,26}[a-z0-9]$
 - `server_type_id` (String) Server Type ID
   - example: YOUR RESOURCE'S SERVER_TYPE_ID
+- `subnet_ips` (Attributes Map) IP settings per subnet role. The map key is the subnet role type and the keys must match the keys of subnets.
+  - example: {"srv-v" = {ip_address='192.168.2.4', nat_enabled=false}} (see [below for nested schema](#nestedatt--server_details--subnet_ips))
 - `zone` (String) Availability Zone
   - example: kr-west1-a
 
 Optional:
 
-- `bare_metal_local_subnet_id` (String) local subnet ID
-  - example: YOUR RESOURCE'S BARE_METAL_LOCAL_SUBNET_ID
-- `bare_metal_local_subnet_ip_address` (String) local subnet IP
-  - example: 192.168.3.4
-- `ip_address` (String) subnet IP address
-  - example: 192.168.2.4
-- `nat_enabled` (Boolean) Use Public NAT
-  - example: true
-- `public_ip_address_id` (String) public IP address id
-  - example: YOUR RESOURCE'S PUBLIC_IP_ADDRESS_ID
+- `local_disk_partitions` (Attributes List) Local disk partitions. Requires local_disk_type and is not allowed for Windows images. Applied only at creation. It is not refreshed from the server and is not restored on import.
+  - example: [{mount_point='/', partition_size=50, partition_type='ext4'}, {mount_point='none', partition_size=8, partition_type='swap'}]
+  - minItems: 1
+  - maxItems: 10 (see [below for nested schema](#nestedatt--server_details--local_disk_partitions))
+- `local_disk_type` (String) Local disk type. Applied only at creation. It is not refreshed from the server and is not restored on import.
+  - example: flat
+  - pattern: flat | lvm
 - `state` (String) Bare Metal Server state
   - example: RUNNING
   - pattern: RUNNING | STOPPED
@@ -242,6 +258,47 @@ Read-Only:
 
 - `id` (String) Bare Metal Server ID
   - example: YOUR RESOURCE'S ID
+
+<a id="nestedatt--server_details--subnet_ips"></a>
+### Nested Schema for `server_details.subnet_ips`
+
+Optional:
+
+- `ip_address` (String) IP address. Auto-assigned if omitted.
+  - example: 192.168.2.4
+- `nat_enabled` (Boolean) Use Public NAT
+  - example: true
+- `public_ip_address_id` (String) public IP address id. Required when nat_enabled is true.
+  - example: YOUR RESOURCE'S PUBLIC_IP_ADDRESS_ID
+
+Read-Only:
+
+- `nat_ip` (String) Public NAT IP
+  - example: 192.170.2.10
+
+
+<a id="nestedatt--server_details--local_disk_partitions"></a>
+### Nested Schema for `server_details.local_disk_partitions`
+
+Required:
+
+- `mount_point` (String) Mount Point. The first non-swap partition must be the root partition ('/'), and swap partitions must use 'none'.
+  - example: /data
+  - maxLength: 15
+  - pattern(non-root, non-swap): ^/([a-zA-Z0-9_-]+(?:/[a-zA-Z0-9]+)*){1,14}$
+- `partition_size` (Number) Partition Size (GB). The root partition must be at least 50 GB.
+  - example: 50
+  - minimum: 1
+- `partition_type` (String) Partition Type. btrfs is not allowed for RHEL family images (RHEL, CentOS, Rocky, Oracle), and the root partition cannot be swap.
+  - example: ext4
+  - pattern: ext4 | xfs | btrfs | swap
+
+Optional:
+
+- `partition_name` (String) Partition Name. Required and unique for local_disk_type 'lvm', not allowed for 'flat'.
+  - example: data01
+  - pattern: ^[a-zA-Z][a-zA-Z0-9_-]{0,14}$
+
 
 
 <a id="nestedblock--timeouts"></a>

@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strings"
 
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpbackup "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/backup/1.4"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpbackup "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/backup/1.5"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -85,7 +85,7 @@ func (client *Client) CreateBackup(ctx context.Context, request BackupResource) 
 		TagsObject = append(TagsObject, tagObject)
 	}
 
-	req = req.BackupCreateRequest1Dot3(scpbackup.BackupCreateRequest1Dot3{
+	req = req.BackupCreateRequest1Dot5(scpbackup.BackupCreateRequest1Dot5{
 		Name:            request.Name.ValueString(),
 		PolicyCategory:  scpbackup.BackupPolicyCategory(request.PolicyCategory.ValueString()),
 		PolicyType:      scpbackup.BackupPolicyType(request.PolicyType.ValueString()),
@@ -101,7 +101,7 @@ func (client *Client) CreateBackup(ctx context.Context, request BackupResource) 
 	return resp, err
 }
 
-func (client *Client) GetBackup(ctx context.Context, backupId string) (*scpbackup.BackupDetailResponse1Dot3, *http.Response, error) {
+func (client *Client) GetBackup(ctx context.Context, backupId string) (*scpbackup.BackupDetailResponse1Dot5, *http.Response, error) {
 	req := client.sdkClient.BackupV1BackupsApiAPI.ShowBackup(ctx, backupId)
 
 	resp, httpResponse, err := req.Execute()

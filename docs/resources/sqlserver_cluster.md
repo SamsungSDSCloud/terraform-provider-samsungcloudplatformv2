@@ -248,6 +248,8 @@ variable "service_watch_log_collection" {
 
 ### Optional
 
+- `local_subnet_id` (String) Local Subnet ID (Required when HaEnabled=true). Must be a LOCAL type Public Zone Subnet in the same VPC as subnet_id
+  - example: YOUR RESOURCE'S LOCAL_SUBNET_ID
 - `service_watch_log_collection` (Boolean) ServiceWatchLogCollection
  - example: false
 - `tags` (Map of String) A map of key-value pairs representing tags for the resource.
@@ -393,6 +395,13 @@ Required:
 - `volume_type` (String) Volume type 
   - example: 'SSD'
 
+Optional:
+
+- `max_iops` (Number) Max IOPS (Required when VolumeType=SSD_Provisioned, 5000~20000)
+  - example: 5000
+- `max_throughput` (Number) Max throughput in MB/s (Required when VolumeType=SSD_Provisioned, 250~1000)
+  - example: 250
+
 Read-Only:
 
 - `id` (String) Block storage group ID
@@ -412,10 +421,14 @@ Required:
 
 Optional:
 
+- `local_ip_address` (String) Local IP address. If not specified, it is automatically allocated. When specified, it must be an available and non-duplicated IP in the Local Subnet. Either all instances must use automatic allocation or all must be specified manually.
+  - example: 192.168.10.10
 - `public_ip_id` (String) Public IP ID (Required when NatEnabled=True & HaEnabled=False)
   - example: YOUR RESOURCE'S PUBLIC_IP_ID
 - `service_ip_address` (String) User subnet IP address
   - example: 192.168.4.22
+- `zone_name` (String) Zone name to deploy the instance. If not specified, the default zone is used.
+  - example: kr-west1-a
 
 Read-Only:
 

@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/resourcemanager"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/filter"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/region"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	resourcemanager "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/resourcemanagerv1d1"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/filter"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/region"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -50,26 +50,31 @@ func (d *resourceManagerResourceGroupDataSources) Schema(_ context.Context, _ da
 			"region": region.DataSourceSchema(),
 			"tags":   tag.DataSourceSchema(),
 			common.ToSnakeCase("Id"): schema.StringAttribute{
-				Description:         "The unique identifier of the resource group.",
-				MarkdownDescription: "The unique identifier of the resource group.\n\nExample: `e4b2c3f8a1d94b6b9f7e8c2d3a4f5b67`",
-				Optional:            true,
+				Description: "The unique identifier of the resource group.  \n" +
+					"  - example : '1486t61d84b354fb9135cc467owe1346'  \n" +
+					"  - maxLength : 64  \n" +
+					"  - minLength : 1  \n",
+				Optional: true,
 				Validators: []validator.String{
 					stringvalidator.LengthBetween(1, 64),
 				},
 			},
 			common.ToSnakeCase("Name"): schema.StringAttribute{
-				Description:         "The name of the resource group.",
-				MarkdownDescription: "The name of the resource group.\n\nExample: `example-rg`",
-				Optional:            true,
+				Description: "Name of the resource group.  \n" +
+					"  - example : 'resource-group-1'  \n" +
+					"  - maxLength : 64  \n" +
+					"  - minLength : 3  \n" +
+					"  - pattern : '^[가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9+=,.\\@_-]+$'  \n",
+				Optional: true,
 				Validators: []validator.String{
 					stringvalidator.LengthBetween(1, 256),
 				},
 			},
 			common.ToSnakeCase("Ids"): schema.ListAttribute{
-				ElementType:         types.StringType,
-				Description:         "The unique identifier's list of the resource group.",
-				MarkdownDescription: "The unique identifier's list of the resource group.\n\nExample: `[e4b2c3f8a1d94b6b9f7e8c2d3a4f5b67, 70636f984e564b3c9e54e74a53f9318d]`",
-				Computed:            true,
+				ElementType: types.StringType,
+				Description: "The unique identifier of the resource group.  \n" +
+					"  - example : '[\"e4b2c3f8a1d94b6b9f7e8c2d3a4f5b67\", \"70636f984e564b3c9e54e74a53f9318d\"]'  \n",
+				Computed: true,
 			},
 		},
 		Blocks: map[string]schema.Block{
@@ -96,7 +101,7 @@ func (d *resourceManagerResourceGroupDataSources) Configure(_ context.Context, r
 		return
 	}
 
-	d.client = inst.Client.ResourceManager
+	d.client = inst.Client.ResourceManagerV1Dot1
 	d.clients = inst.Client
 }
 

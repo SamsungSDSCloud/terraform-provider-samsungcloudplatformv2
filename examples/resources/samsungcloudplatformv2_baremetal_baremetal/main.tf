@@ -11,7 +11,8 @@ resource "samsungcloudplatformv2_baremetal_baremetal" "baremetal" {
   placement_group_name = var.placement_group_name
   region_id = var.region_id
   server_details = var.server_details
-  subnet_id = var.subnet_id
+  server_role = var.server_role
+  subnets = var.subnets
   use_placement_group = var.use_placement_group
   vpc_id = var.vpc_id
   tags = var.tags

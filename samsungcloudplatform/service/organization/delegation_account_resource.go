@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/organization"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/organization"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -214,10 +214,46 @@ func (r *delegationAccountResource) Read(ctx context.Context, req resource.ReadR
 }
 
 func (r *delegationAccountResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	resp.Diagnostics.AddWarning(
-		"Update not supported",
-		"Delegation Account resource does not support update operations",
+	var plan organization.DelegationAccountResource
+	diags := req.Plan.Get(ctx, &plan)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	data, err := r.client.CreateDelegationAccount(ctx, plan)
+	if err != nil {
+		detail := client.GetDetailFromError(err)
+		resp.Diagnostics.AddError(
+			"Error updating Delegation Account",
+			"Could not update Delegation Account, unexpected error: "+err.Error()+"\nReason: "+detail,
+		)
+		return
+	}
+
+	account := data.DelegationAccount
+	delegationValue, objDiags := types.ObjectValue(
+		organization.DelegationAccountValue{}.AttributeTypes(ctx),
+		map[string]attr.Value{
+			"id":              types.StringValue(account.Id),
+			"account_id":      types.StringValue(account.AccountId),
+			"organization_id": types.StringValue(account.OrganizationId),
+			"service_type":    types.StringValue(account.ServiceType),
+			"created_at":      types.StringValue(account.CreatedAt.Format("2006-01-02T15:04:05.000Z")),
+			"created_by":      types.StringValue(account.CreatedBy),
+		},
 	)
+	resp.Diagnostics.Append(objDiags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	plan.DelegationAccount = delegationValue
+
+	diags = resp.State.Set(ctx, &plan)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 }
 
 func (r *delegationAccountResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

@@ -28,5 +28,15 @@ variable "account_id" {
   default = "ENTER YOUR RESOURCE'S ACCOUNT_ID"
 }
 
+variable "exclude_policy_id" {
+  type    = string
+  default = "ENTER YOUR RESOURCE'S EXCLUDE_POLICY_ID"
+}
+
+variable "principal" {
+  type    = string
+  default = null
+}
+
 
 

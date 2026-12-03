@@ -4,9 +4,10 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strconv"
 
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpsdkiam "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/iam/1.4"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpsdkiam "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/iam/1.4"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
@@ -37,6 +38,15 @@ func (client *Client) GetAccessKeyList(ctx context.Context, request AccessKeyDat
 	if !request.AccountId.IsNull() {
 		req = req.AccountId(request.AccountId.ValueString())
 	}
+	if !request.WithCount.IsNull() {
+		req = req.WithCount(strconv.FormatBool(request.WithCount.ValueBool()))
+	}
+	if !request.AccessKeyType.IsNull() {
+		req = req.AccessKeyType(request.AccessKeyType.ValueString())
+	}
+	if !request.ParentAccessKeyId.IsNull() {
+		req = req.ParentAccessKeyId(request.ParentAccessKeyId.ValueString())
+	}
 
 	resp, _, err := req.Execute()
 	return resp, err
@@ -47,7 +57,7 @@ func (client *Client) CreateAccessKey(ctx context.Context, request AccessKeyReso
 
 	req = req.AccessKeyCreateRequest(scpsdkiam.AccessKeyCreateRequest{
 		AccessKeyType:     scpsdkiam.AccessKeyTypeCreateRequestEnum(request.AccessKeyType.ValueString()),
-		AccountId:         request.AccountId.ValueStringPointer(),
+		AccountId:         request.AccountId.ValueString(),
 		Description:       *scpsdkiam.NewNullableString(request.Description.ValueStringPointer()),
 		Duration:          *scpsdkiam.NewNullableString(request.Duration.ValueStringPointer()),
 		ParentAccessKeyId: *scpsdkiam.NewNullableString(request.ParentAccessKeyId.ValueStringPointer()),
@@ -236,13 +246,13 @@ func (client *Client) GetGroupMembers(ctx context.Context, groupId string, reque
 		req = req.UserName(request.UserName.ValueString())
 	}
 	if !request.UserEmail.IsNull() {
-		req = req.UserName(request.UserEmail.ValueString())
+		req = req.UserEmail(request.UserEmail.ValueString())
 	}
 	if !request.CreatorName.IsNull() {
-		req = req.UserName(request.CreatorName.ValueString())
+		req = req.CreatorName(request.CreatorName.ValueString())
 	}
 	if !request.CreatorEmail.IsNull() {
-		req = req.UserName(request.CreatorEmail.ValueString())
+		req = req.CreatorEmail(request.CreatorEmail.ValueString())
 	}
 
 	resp, _, err := req.Execute()
@@ -286,7 +296,7 @@ func (client *Client) GetGroupPolicyBindings(ctx context.Context, groupId string
 		req = req.PolicyName(request.PolicyName.ValueString())
 	}
 	if !request.PolicyType.IsNull() {
-		req = req.PolicyType(scpsdkiam.PolicyType{nil, request.PolicyType.ValueStringPointer()})
+		req = req.PolicyType(scpsdkiam.PolicyType{String: request.PolicyType.ValueStringPointer()})
 	}
 
 	resp, _, err := req.Execute()
@@ -335,11 +345,35 @@ func (client *Client) GetPolicies(ctx context.Context, request PolicyDatasource)
 	if !request.Sort.IsNull() {
 		req = req.Sort(request.Sort.ValueString())
 	}
+	if !request.AccountId.IsNull() {
+		req = req.AccountId(request.AccountId.ValueString())
+	}
 	if !request.Id.IsNull() {
 		req = req.Id(request.Id.ValueString())
 	}
 	if !request.PolicyName.IsNull() {
 		req = req.PolicyName(request.PolicyName.ValueString())
+	}
+	if !request.ServiceType.IsNull() {
+		req = req.ServiceType(scpsdkiam.ServiceType{String: request.ServiceType.ValueStringPointer()})
+	}
+	if !request.CreatorName.IsNull() {
+		req = req.CreatorName(request.CreatorName.ValueString())
+	}
+	if !request.CreatorEmail.IsNull() {
+		req = req.CreatorEmail(request.CreatorEmail.ValueString())
+	}
+	if !request.ModifierName.IsNull() {
+		req = req.ModifierName(request.ModifierName.ValueString())
+	}
+	if !request.ModifierEmail.IsNull() {
+		req = req.ModifierEmail(request.ModifierEmail.ValueString())
+	}
+	if !request.ExcludeGroupId.IsNull() {
+		req = req.ExcludeGroupId(request.ExcludeGroupId.ValueString())
+	}
+	if !request.ExcludeUserId.IsNull() {
+		req = req.ExcludeUserId(request.ExcludeUserId.ValueString())
 	}
 
 	resp, _, err := req.Execute()
@@ -570,6 +604,12 @@ func (client *Client) GetRoles(ctx context.Context, request RoleDataSource) (*sc
 	if !request.AccountId.IsNull() {
 		req = req.AccountId(request.AccountId.ValueString())
 	}
+	if !request.ExcludePolicyId.IsNull() {
+		req = req.ExcludePolicyId(request.ExcludePolicyId.ValueString())
+	}
+	if !request.Principal.IsNull() {
+		req = req.Principal(request.Principal.ValueString())
+	}
 
 	resp, _, err := req.Execute()
 	return resp, err
@@ -778,7 +818,7 @@ func (client *Client) GetRolePolicyBindings(ctx context.Context, roleId string, 
 		req = req.PolicyName(request.PolicyName.ValueString())
 	}
 	if !request.PolicyType.IsNull() {
-		req = req.PolicyType(scpsdkiam.PolicyType3{nil, request.PolicyType.ValueStringPointer()})
+		req = req.PolicyType(scpsdkiam.PolicyType3{String: request.PolicyType.ValueStringPointer()})
 	}
 
 	resp, _, err := req.Execute()
@@ -828,11 +868,26 @@ func (client *Client) GetUsers(ctx context.Context, accountId string, request Us
 	if !request.Sort.IsNull() {
 		req = req.Sort(request.Sort.ValueString())
 	}
+	if !request.LoginId.IsNull() {
+		req = req.LoginId(request.LoginId.ValueString())
+	}
 	if !request.Email.IsNull() {
 		req = req.Email(request.Email.ValueString())
 	}
-	if !request.Email.IsNull() {
+	if !request.NationId.IsNull() {
+		req = req.NationId(request.NationId.ValueString())
+	}
+	if !request.PhoneNumber.IsNull() {
+		req = req.PhoneNumber(request.PhoneNumber.ValueString())
+	}
+	if !request.UserName.IsNull() {
 		req = req.UserName(request.UserName.ValueString())
+	}
+	if !request.ExcludeGroupId.IsNull() {
+		req = req.ExcludeGroupId(request.ExcludeGroupId.ValueString())
+	}
+	if !request.Type.IsNull() {
+		req = req.Type_(request.Type.ValueString())
 	}
 
 	resp, _, err := req.Execute()
@@ -922,7 +977,7 @@ func (client *Client) GetUserPolicyBindings(ctx context.Context, userId string, 
 		req = req.PolicyName(request.PolicyName.ValueString())
 	}
 	if !request.PolicyType.IsNull() {
-		req = req.PolicyType(scpsdkiam.PolicyType4{nil, request.PolicyType.ValueStringPointer()})
+		req = req.PolicyType(scpsdkiam.PolicyType4{String: request.PolicyType.ValueStringPointer()})
 	}
 
 	resp, _, err := req.Execute()

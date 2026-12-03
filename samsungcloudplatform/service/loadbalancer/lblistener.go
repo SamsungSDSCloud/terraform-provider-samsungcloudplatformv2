@@ -5,13 +5,13 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/loadbalancer"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/loadbalancerv1d4"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	loadbalancerutil "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/loadbalancer"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/loadbalancer"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/loadbalancerv1d4"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	loadbalancerutil "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/loadbalancer"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -29,6 +29,8 @@ var (
 	_ resource.ResourceWithConfigure   = &loadbalancerLbListenerResource{}
 	_ resource.ResourceWithImportState = &loadbalancerLbListenerResource{}
 )
+
+const errorReasonSuffix = "\nReason: "
 
 // NewResourceManagerResourceGroupResource is a helper function to simplify the provider implementation.
 func NewLoadBalancerListenerResource() resource.Resource {
@@ -603,7 +605,7 @@ func (r *loadbalancerLbListenerResource) Create(ctx context.Context, req resourc
 		detail := client.GetDetailFromError(err)
 		resp.Diagnostics.AddError(
 			"Error creating Lb Listener",
-			"Could not create Lb Listener, unexpected error: "+err.Error()+"\nReason: "+detail,
+			"Could not create Lb Listener, unexpected error: "+err.Error()+errorReasonSuffix+detail,
 		)
 		return
 	}
@@ -666,7 +668,7 @@ func (r *loadbalancerLbListenerResource) Read(ctx context.Context, req resource.
 		detail := client.GetDetailFromError(err)
 		resp.Diagnostics.AddError(
 			"Error reading Lb Listener",
-			"Could not read Lb Listener, unexpected error: "+err.Error()+"\nReason: "+detail,
+			"Could not read Lb Listener, unexpected error: "+err.Error()+errorReasonSuffix+detail,
 		)
 		return
 	}
@@ -799,7 +801,7 @@ func (r *loadbalancerLbListenerResource) Update(ctx context.Context, req resourc
 			detail := client.GetDetailFromError(err)
 			resp.Diagnostics.AddError(
 				"Error updating Lb Listener Rule",
-				"Could not update Lb Listener Rule, unexpected error: "+err.Error()+"\nReason: "+detail,
+				"Could not update Lb Listener Rule, unexpected error: "+err.Error()+errorReasonSuffix+detail,
 			)
 			return
 		}
@@ -823,7 +825,7 @@ func (r *loadbalancerLbListenerResource) Update(ctx context.Context, req resourc
 			detail := client.GetDetailFromError(err)
 			resp.Diagnostics.AddError(
 				"Error updating Lb Listener Resource",
-				"Could not update Lb Listener Resource, unexpected error: "+err.Error()+"\nReason: "+detail,
+				"Could not update Lb Listener Resource, unexpected error: "+err.Error()+errorReasonSuffix+detail,
 			)
 			return
 		}
@@ -848,7 +850,7 @@ func (r *loadbalancerLbListenerResource) Update(ctx context.Context, req resourc
 			detail := client.GetDetailFromError(err)
 			resp.Diagnostics.AddError(
 				"Error updating Lb Listener SSL Certificate",
-				"Could not update Lb Listener SSL Certificate, unexpected error: "+err.Error()+"\nReason: "+detail,
+				"Could not update Lb Listener SSL Certificate, unexpected error: "+err.Error()+errorReasonSuffix+detail,
 			)
 			return
 		}
@@ -873,7 +875,7 @@ func (r *loadbalancerLbListenerResource) Update(ctx context.Context, req resourc
 			detail := client.GetDetailFromError(err)
 			resp.Diagnostics.AddError(
 				"Error updating Lb Listener SNI Certificate",
-				"Could not update Lb Listener SNI Certificate, unexpected error: "+err.Error()+"\nReason: "+detail,
+				"Could not update Lb Listener SNI Certificate, unexpected error: "+err.Error()+errorReasonSuffix+detail,
 			)
 			return
 		}
@@ -896,7 +898,7 @@ func (r *loadbalancerLbListenerResource) Update(ctx context.Context, req resourc
 		detail := client.GetDetailFromError(err)
 		resp.Diagnostics.AddError(
 			"Error creating Lb Listener",
-			"Could not update Lb Listener, unexpected error: "+err.Error()+"\nReason: "+detail,
+			"Could not update Lb Listener, unexpected error: "+err.Error()+errorReasonSuffix+detail,
 		)
 		return
 	}
@@ -934,7 +936,7 @@ func (r *loadbalancerLbListenerResource) Delete(ctx context.Context, req resourc
 		detail := client.GetDetailFromError(err)
 		resp.Diagnostics.AddError(
 			"Error Deleting LB Listener",
-			"Could not delete lb listener, unexpected error: "+err.Error()+"\nReason: "+detail,
+			"Could not delete lb listener, unexpected error: "+err.Error()+errorReasonSuffix+detail,
 		)
 		return
 	}

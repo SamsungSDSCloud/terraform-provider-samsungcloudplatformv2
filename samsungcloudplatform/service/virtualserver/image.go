@@ -6,13 +6,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/virtualserver"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	virtualserverutil "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/virtualserver"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpvirtualserver "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/virtualserver/1.5"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/virtualserver"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	virtualserverutil "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/virtualserver"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpvirtualserver "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/virtualserver/1.6"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -288,7 +288,7 @@ func (r *virtualServerImageResource) Configure(_ context.Context, req resource.C
 	r.clients = inst.Client
 }
 
-func (r *virtualServerImageResource) MapGetResponseToState(resp *scpvirtualserver.ImageShowResponseV1Dot4, tagsMap types.Map) virtualserver.ImageResource {
+func (r *virtualServerImageResource) MapGetResponseToState(resp *scpvirtualserver.ImageShowResponseV1Dot6, tagsMap types.Map) virtualserver.ImageResource {
 	return virtualserver.ImageResource{
 		Volumes:              types.StringPointerValue(resp.Volumes.Get()),
 		Checksum:             types.StringPointerValue(resp.Checksum.Get()),
@@ -349,11 +349,11 @@ func (r *virtualServerImageResource) handlerUpdateTag(ctx context.Context, req r
 	return nil
 }
 
-func (r *virtualServerImageResource) resolveImageServiceInfoFromResponse(response *scpvirtualserver.ImageShowResponseV1Dot4) (serviceName, resourceType string) {
+func (r *virtualServerImageResource) resolveImageServiceInfoFromResponse(response *scpvirtualserver.ImageShowResponseV1Dot6) (serviceName string) {
 	if response.ScpImageType.Get() != nil && *response.ScpImageType.Get() == ScpImageTypeGpuCustom {
-		return ServiceNameGpuServer, ResourceTypeImage
+		return ServiceNameGpuServer
 	}
-	return ServiceNameVirtualServer, ResourceTypeImage
+	return ServiceNameVirtualServer
 }
 
 func (r *virtualServerImageResource) resolveImageServiceInfoFromModel(model virtualserver.ImageResource) (serviceName, resourceType string) {
@@ -401,7 +401,7 @@ func (r *virtualServerImageResource) Create(ctx context.Context, req resource.Cr
 		imageId = data.Id
 	}
 
-	getFunc := func(id string) (*scpvirtualserver.ImageShowResponseV1Dot4, error) {
+	getFunc := func(id string) (*scpvirtualserver.ImageShowResponseV1Dot6, error) {
 		return r.client.GetImage(ctx, id)
 	}
 
@@ -415,8 +415,8 @@ func (r *virtualServerImageResource) Create(ctx context.Context, req resource.Cr
 		return
 	}
 
-	serviceName, resourceType := r.resolveImageServiceInfoFromResponse(getData)
-	tagsMap, err := tag.GetTags(r.clients, serviceName, resourceType, imageId, false)
+	serviceName := r.resolveImageServiceInfoFromResponse(getData)
+	tagsMap, err := tag.GetTags(r.clients, serviceName, ResourceTypeImage, imageId, false)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error Reading Tag",
@@ -456,8 +456,8 @@ func (r *virtualServerImageResource) Read(ctx context.Context, req resource.Read
 		return
 	}
 
-	serviceName, resourceType := r.resolveImageServiceInfoFromResponse(data)
-	tagsMap, err := tag.GetTags(r.clients, serviceName, resourceType, state.Id.ValueString(), false)
+	serviceName := r.resolveImageServiceInfoFromResponse(data)
+	tagsMap, err := tag.GetTags(r.clients, serviceName, ResourceTypeImage, state.Id.ValueString(), false)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error Reading Resource Group",
@@ -545,8 +545,8 @@ func (r *virtualServerImageResource) Update(ctx context.Context, req resource.Up
 		return
 	}
 
-	serviceName, resourceType := r.resolveImageServiceInfoFromResponse(getData)
-	tagsMap, err := tag.GetTags(r.clients, serviceName, resourceType, state.Id.ValueString(), false)
+	serviceName := r.resolveImageServiceInfoFromResponse(getData)
+	tagsMap, err := tag.GetTags(r.clients, serviceName, ResourceTypeImage, state.Id.ValueString(), false)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error Reading Resource Group",

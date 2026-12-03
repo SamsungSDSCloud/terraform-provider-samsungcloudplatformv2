@@ -6,12 +6,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	securitygroupv1d1 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/securitygroupv1d1"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/tag"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	securitygroup "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/security-group/1.1"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	securitygroupv1d1 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/securitygroupv1d1"
+	securitygroupv1d2 "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/securitygroupv1d2"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/tag"
+	securitygroup "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/security-group/1.2"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -37,9 +37,9 @@ func NewAddressGroupResource() resource.Resource {
 
 // addressGroupResource is the resource implementation.
 type addressGroupResource struct {
-	config  *scpsdk.Configuration
-	client  *securitygroupv1d1.Client
-	clients *client.SCPClient
+	client     *securitygroupv1d2.Client
+	clientv1d1 *securitygroupv1d1.Client
+	clients    *client.SCPClient
 }
 
 // Metadata returns the resource type name.
@@ -169,13 +169,14 @@ func (r *addressGroupResource) Configure(_ context.Context, req resource.Configu
 		return
 	}
 
-	r.client = inst.Client.SecurityGroupV1d1
+	r.client = inst.Client.SecurityGroupV1d2
+	r.clientv1d1 = inst.Client.SecurityGroupV1d1
 	r.clients = inst.Client
 }
 
 // buildAddressGroupModel creates the AddressGroup model, address set, and object value from API data.
-func buildAddressGroupModel(ctx context.Context, ag securitygroup.AddressGroup, diags *diag.Diagnostics) (securitygroupv1d1.AddressGroup, types.Set, types.Object) {
-	agModel := securitygroupv1d1.AddressGroup{
+func buildAddressGroupModel(ctx context.Context, ag securitygroup.AddressGroup, diags *diag.Diagnostics) (securitygroupv1d2.AddressGroup, types.Set, types.Object) {
+	agModel := securitygroupv1d2.AddressGroup{
 		AccountId:    types.StringValue(ag.AccountId),
 		AddressCount: types.Int32Value(ag.GetAddressCount()),
 		AddressLimit: types.Int32Value(ag.GetAddressLimit()),
@@ -240,7 +241,7 @@ func (r *addressGroupResource) syncAddressGroupCidrs(ctx context.Context, addres
 			return fmt.Errorf("diagnostic error preparing remove request")
 		}
 		removeReq.Addresses = addrSet
-		_, err := r.client.RemoveAddressGroupCidrs(ctx, addressId, removeReq)
+		_, err := r.clientv1d1.RemoveAddressGroupCidrs(ctx, addressId, removeReq)
 		if err != nil {
 			return fmt.Errorf("removing addresses: %w", err)
 		}
@@ -253,7 +254,7 @@ func (r *addressGroupResource) syncAddressGroupCidrs(ctx context.Context, addres
 			return fmt.Errorf("diagnostic error preparing add request")
 		}
 		addReq.Addresses = addrSet
-		_, err := r.client.AddAddressGroupCidrs(ctx, addressId, addReq)
+		_, err := r.clientv1d1.AddAddressGroupCidrs(ctx, addressId, addReq)
 		if err != nil {
 			return fmt.Errorf("adding addresses: %w", err)
 		}
@@ -263,7 +264,7 @@ func (r *addressGroupResource) syncAddressGroupCidrs(ctx context.Context, addres
 
 // Create creates the resource and sets the initial Terraform state.
 func (r *addressGroupResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var plan securitygroupv1d1.AddressGroupResource
+	var plan securitygroupv1d2.AddressGroupResource
 	diags := req.Plan.Get(ctx, &plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -310,7 +311,7 @@ func (r *addressGroupResource) Create(ctx context.Context, req resource.CreateRe
 
 // Read refreshes the Terraform state with the latest data.
 func (r *addressGroupResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var state securitygroupv1d1.AddressGroupResource
+	var state securitygroupv1d2.AddressGroupResource
 	diags := req.State.Get(ctx, &state)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -359,14 +360,14 @@ func (r *addressGroupResource) Read(ctx context.Context, req resource.ReadReques
 
 // Update updates the resource and sets the updated Terraform state on success.
 func (r *addressGroupResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan securitygroupv1d1.AddressGroupResource
+	var plan securitygroupv1d2.AddressGroupResource
 	diags := req.Plan.Get(ctx, &plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	var state securitygroupv1d1.AddressGroupResource
+	var state securitygroupv1d2.AddressGroupResource
 	diags = req.State.Get(ctx, &state)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -390,8 +391,9 @@ func (r *addressGroupResource) Update(ctx context.Context, req resource.UpdateRe
 		return
 	}
 
-	// Update description
-	err := r.client.UpdateAddressGroup(ctx, addressId, plan)
+	// Update description. v1.2 SetAddressGroup returns the updated address group,
+	// so we use that response directly instead of issuing a separate GetAddressGroup call.
+	data, err := r.client.UpdateAddressGroup(ctx, addressId, plan)
 	if err != nil {
 		detail := client.GetDetailFromError(err)
 		resp.Diagnostics.AddError(
@@ -400,19 +402,9 @@ func (r *addressGroupResource) Update(ctx context.Context, req resource.UpdateRe
 		)
 		return
 	}
-
-	data, err := r.client.GetAddressGroup(ctx, addressId)
-	if err != nil {
-		detail := client.GetDetailFromError(err)
-		resp.Diagnostics.AddError(
-			"Error Reading address group",
-			"Could not read address group ID "+addressId+": "+err.Error()+"\nReason: "+detail,
-		)
-		return
-	}
 	if data == nil {
 		resp.Diagnostics.AddError(
-			"Error Reading address group",
+			"Error Updating address group",
 			"Empty response from API",
 		)
 		return
@@ -436,7 +428,7 @@ func (r *addressGroupResource) Update(ctx context.Context, req resource.UpdateRe
 
 // Delete deletes the resource and removes the Terraform state on success.
 func (r *addressGroupResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var state securitygroupv1d1.AddressGroupResource
+	var state securitygroupv1d2.AddressGroupResource
 	diags := req.State.Get(ctx, &state)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -468,13 +460,13 @@ func (r *addressGroupResource) ModifyPlan(ctx context.Context, req resource.Modi
 		return
 	}
 
-	var plan securitygroupv1d1.AddressGroupResource
+	var plan securitygroupv1d2.AddressGroupResource
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	var state securitygroupv1d1.AddressGroupResource
+	var state securitygroupv1d2.AddressGroupResource
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -505,7 +497,7 @@ func (r *addressGroupResource) ModifyPlan(ctx context.Context, req resource.Modi
 	// Reconstruct address_group: merge stable fields from state, leave rest as unknown.
 	// This prevents id, account_id, created_at, created_by from showing as (known after apply).
 	if !state.AddressGroup.IsNull() && !state.AddressGroup.IsUnknown() {
-		var stateAg securitygroupv1d1.AddressGroup
+		var stateAg securitygroupv1d2.AddressGroup
 		resp.Diagnostics.Append(state.AddressGroup.As(ctx, &stateAg, basetypes.ObjectAsOptions{})...)
 		if resp.Diagnostics.HasError() {
 			return
@@ -515,7 +507,7 @@ func (r *addressGroupResource) ModifyPlan(ctx context.Context, req resource.Modi
 		descriptionChanged := !plan.Description.Equal(state.Description)
 		addressesChanged := !plan.Addresses.Equal(state.Addresses)
 
-		mergedAg := securitygroupv1d1.AddressGroup{
+		mergedAg := securitygroupv1d2.AddressGroup{
 			Id:           stateAg.Id,
 			AccountId:    stateAg.AccountId,
 			CreatedAt:    stateAg.CreatedAt,

@@ -27,8 +27,15 @@ data "samsungcloudplatformv2_iam_group_policy_bindings" "group_policy_bindings" 
 
 
 output "group_policy_bindings" {
-  value = data.samsungcloudplatformv2_iam_group_policy_bindings.group_policy_bindings
+  value = {
+    count    = data.samsungcloudplatformv2_iam_group_policy_bindings.group_policy_bindings.total_count
+    page     = data.samsungcloudplatformv2_iam_group_policy_bindings.group_policy_bindings.page
+    size     = data.samsungcloudplatformv2_iam_group_policy_bindings.group_policy_bindings.size
+    sort     = split(",", data.samsungcloudplatformv2_iam_group_policy_bindings.group_policy_bindings.sort)
+    policies = data.samsungcloudplatformv2_iam_group_policy_bindings.group_policy_bindings.group_policy_bindings
+  }
 }
+
 
 variable "group_id" {
   type    = string
@@ -77,7 +84,7 @@ variable "policy_type" {
   - example : [{"id": "pol-1234567890abcdef", "policy_name": "MyPolicy", "policy_type": "USER_DEFINED", ...}] (see [below for nested schema](#nestedatt--group_policy_bindings))
 - `page` (Number) Page (between 0 and 10000)
   - example : 0
-- `policy_id` (String) ID of the policy.
+- `policy_id` (String) Filter by policy ID.
   - example: YOUR RESOURCE'S POLICY_ID
 - `policy_name` (String) Filter by policy name.
   - example : 'MyPolicy'
@@ -87,6 +94,11 @@ variable "policy_type" {
   - example : 100
 - `sort` (String) Sort order for results.
   - example : 'created_at,desc'
+
+### Read-Only
+
+- `total_count` (Number) Total number of policies bound to the group.
+  - example : 3
 
 <a id="nestedatt--group_policy_bindings"></a>
 ### Nested Schema for `group_policy_bindings`

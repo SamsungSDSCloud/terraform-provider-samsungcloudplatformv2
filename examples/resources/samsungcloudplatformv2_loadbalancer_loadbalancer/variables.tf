@@ -13,12 +13,12 @@ variable "loadbalancer" {
     zones                    = list(string)
   })
   default = {
-    description              = "loadbalancer desc"
+    description              = "loadbalancer test Update API L4_DSR terraform"
     firewall_enabled         = false
     firewall_logging_enabled = false
     health_check_ips         = null
-    layer_type               = "L4"
-    name                     = "nam-dep-trai-test-lb"
+    layer_type               = "L4_DSR"
+    name                     = "testL4DSRTerraform"
     service_ip               = null
     source_nat_ip            = null
     subnet_id                = "ENTER YOUR RESOURCE'S SUBNET_ID"

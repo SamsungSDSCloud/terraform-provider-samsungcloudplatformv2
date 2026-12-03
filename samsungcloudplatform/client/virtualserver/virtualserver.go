@@ -5,9 +5,9 @@ import (
 	"math"
 	"net/http"
 
-	virtualservercommon "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common/virtualserver"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scpvirtualserver "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/virtualserver/1.5"
+	virtualservercommon "github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common/virtualserver"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scpvirtualserver "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/virtualserver/1.6"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -286,7 +286,7 @@ func (client *Client) DeleteKeypair(ctx context.Context, keypairName string) err
 
 func (client *Client) GetServerList(Name types.String, Ip types.String, State types.String,
 	ProductCategory types.String, ProductOffering types.String, VpcId types.String, ServerTypeId types.String,
-	AutoScalingGroupId types.String, Zone types.String) (*scpvirtualserver.ServerListResponseV1Dot5, error) {
+	AutoScalingGroupId types.String, Zone types.String) (*scpvirtualserver.ServerListResponseV1Dot6, error) {
 	ctx := context.Background()
 
 	req := client.sdkClient.VirtualserverV1ServersAPI.ListVirtualServers(ctx)
@@ -306,7 +306,7 @@ func (client *Client) GetServerList(Name types.String, Ip types.String, State ty
 	}
 	if !ProductOffering.IsNull() {
 		req = req.ProductOffering(scpvirtualserver.ProductOffering{
-			ServerProductOffering:        scpvirtualserver.ServerProductOffering(ProductOffering.String()).Ptr(),
+			ServerProductOffering:        scpvirtualserver.ServerProductOffering(ProductOffering.ValueString()).Ptr(),
 			ArrayOfServerProductOffering: nil,
 		})
 	}
@@ -563,11 +563,11 @@ func (client *Client) CreateServerInterfaceNat(ctx context.Context, serverId str
 		PublicipId: publicIpId,
 	}
 	req = req.ServerStaticNatCreateRequest(*reqState)
-	resp, err := req.Execute()
+	_, resp, err := req.Execute()
 	return resp, err
 }
 
-func (client *Client) GetServer(ctx context.Context, serverId string) (*scpvirtualserver.ServerShowResponseV1Dot5, error) {
+func (client *Client) GetServer(ctx context.Context, serverId string) (*scpvirtualserver.ServerShowResponseV1Dot6, error) {
 	req := client.sdkClient.VirtualserverV1ServersAPI.ShowVirtualServer(ctx, serverId)
 	resp, _, err := req.Execute()
 	return resp, err
@@ -579,7 +579,7 @@ func (client *Client) GetServerInterface(ctx context.Context, serverId string, p
 	return resp, err
 }
 
-func (client *Client) UpdateServer(ctx context.Context, request ServerResource) (*scpvirtualserver.ServerShowResponseV1Dot5, error) {
+func (client *Client) UpdateServer(ctx context.Context, request ServerResource) (*scpvirtualserver.ServerShowResponseV1Dot6, error) {
 	req := client.sdkClient.VirtualserverV1ServersAPI.UpdateVirtualServer(ctx, request.Id.ValueString())
 
 	reqState := &scpvirtualserver.ServerUpdateRequest{
@@ -637,6 +637,18 @@ func (client *Client) StartServer(ctx context.Context, serverId string) error {
 	return err
 }
 
+func (client *Client) DeallocateServer(ctx context.Context, serverId string) error {
+	req := client.sdkClient.VirtualserverV1ServerActionAPI.DeallocateVirtualServer(ctx, serverId)
+	_, err := req.Execute()
+	return err
+}
+
+func (client *Client) ReallocateServer(ctx context.Context, serverId string) error {
+	req := client.sdkClient.VirtualserverV1ServerActionAPI.ReallocateVirtualServer(ctx, serverId)
+	_, err := req.Execute()
+	return err
+}
+
 func (client *Client) DeleteServer(ctx context.Context, serverId string) error {
 	req := client.sdkClient.VirtualserverV1ServersAPI.DeleteVirtualServer(ctx, serverId)
 	_, err := req.Execute()
@@ -658,7 +670,7 @@ func (client *Client) DeleteServerInterfaceNat(ctx context.Context, serverId str
 // -------------------- Image -------------------- //
 
 func (client *Client) GetImageList(ScpImageType types.String, ScpOriginalImageType types.String, Name types.String,
-	OsDistro types.String, Status types.String, Visibility types.String) (*scpvirtualserver.ImageListResponseV1Dot4, error) {
+	OsDistro types.String, Status types.String, Visibility types.String) (*scpvirtualserver.ImageListResponseV1Dot6, error) {
 	ctx := context.Background()
 
 	req := client.sdkClient.VirtualserverV1VirtualserverV1ImagesAPI.ListImages(ctx)
@@ -687,7 +699,7 @@ func (client *Client) GetImageList(ScpImageType types.String, ScpOriginalImageTy
 	return resp, err
 }
 
-func (client *Client) CreateImage(ctx context.Context, request ImageResource) (*scpvirtualserver.ImageShowResponseV1Dot4, error) {
+func (client *Client) CreateImage(ctx context.Context, request ImageResource) (*scpvirtualserver.ImageShowResponseV1Dot6, error) {
 	req := client.sdkClient.VirtualserverV1VirtualserverV1ImagesAPI.CreateImage(ctx)
 
 	//Tags
@@ -732,7 +744,7 @@ func (client *Client) CreateImageFromServer(ctx context.Context, request ImageRe
 	return resp, err
 }
 
-func (client *Client) GetImage(ctx context.Context, imageId string) (*scpvirtualserver.ImageShowResponseV1Dot4, error) {
+func (client *Client) GetImage(ctx context.Context, imageId string) (*scpvirtualserver.ImageShowResponseV1Dot6, error) {
 	req := client.sdkClient.VirtualserverV1VirtualserverV1ImagesAPI.ShowImage(ctx, imageId)
 	resp, _, err := req.Execute()
 	return resp, err
@@ -744,7 +756,7 @@ func (client *Client) DeleteImage(ctx context.Context, imageId string) error {
 	return err
 }
 
-func (client *Client) UpdateImage(ctx context.Context, imageId string, request ImageResource) (*scpvirtualserver.ImageShowResponseV1Dot4, error) {
+func (client *Client) UpdateImage(ctx context.Context, imageId string, request ImageResource) (*scpvirtualserver.ImageShowResponseV1Dot6, error) {
 	req := client.sdkClient.VirtualserverV1VirtualserverV1ImagesAPI.UpdateImage(ctx, imageId)
 
 	reqState := &scpvirtualserver.ImageSetRequest{

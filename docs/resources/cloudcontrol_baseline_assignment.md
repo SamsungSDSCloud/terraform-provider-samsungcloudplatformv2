@@ -31,7 +31,6 @@ resource "samsungcloudplatformv2_cloudcontrol_baseline_assignment" "account" {
   assignment_id      = "e15ed1e264d447e9b6c61c03c1499091"
   landing_zone_id    = "aebc7c53544748fcbfbf5f2904c307e9"
   resource_type      = "ACCOUNT"
-  agree_yn           = "Y"
   parent_unit_id     = "ou-fc8c29a138d78e24bf1fa86812fc8b"
   sso_user_name      = "testuser"
   sso_user_real_name = "test user"
@@ -39,17 +38,26 @@ resource "samsungcloudplatformv2_cloudcontrol_baseline_assignment" "account" {
 
 output "job_id" {
   description = "Job ID"
-  value       = samsungcloudplatformv2_cloudcontrol_baseline_assignment.baseline_assignment.job_id
+  value       = {
+    ou      = samsungcloudplatformv2_cloudcontrol_baseline_assignment.ou.job_id
+    account = samsungcloudplatformv2_cloudcontrol_baseline_assignment.account.job_id
+  }
 }
 
 output "resource_id" {
   description = "Resource ID"
-  value       = samsungcloudplatformv2_cloudcontrol_baseline_assignment.baseline_assignment.assignment_id
+  value       = {
+    ou      = samsungcloudplatformv2_cloudcontrol_baseline_assignment.ou.assignment_id
+    account = samsungcloudplatformv2_cloudcontrol_baseline_assignment.account.assignment_id
+  }
 }
 
 output "resource_type" {
   description = "Resource Type"
-  value       = samsungcloudplatformv2_cloudcontrol_baseline_assignment.baseline_assignment.resource_type
+  value       = {
+    ou      = samsungcloudplatformv2_cloudcontrol_baseline_assignment.ou.resource_type
+    account = samsungcloudplatformv2_cloudcontrol_baseline_assignment.account.resource_type
+  }
 }
 
 variable "assignment_id" {

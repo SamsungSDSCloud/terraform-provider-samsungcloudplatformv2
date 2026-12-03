@@ -3,8 +3,8 @@ package loadbalancer
 import (
 	"time"
 
-	util "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/loadbalancer/1.3"
-	utilv1d4 "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/loadbalancer/1.4"
+	util "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/loadbalancer/1.3"
+	utilv1d4 "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/loadbalancer/1.4"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 

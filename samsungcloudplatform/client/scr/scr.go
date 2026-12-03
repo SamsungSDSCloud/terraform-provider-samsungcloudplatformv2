@@ -3,8 +3,8 @@ package scr
 import (
 	"context"
 
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
-	scr11 "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/library/scr/1.1"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
+	scr11 "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/scr/1.1"
 )
 
 type Client struct {

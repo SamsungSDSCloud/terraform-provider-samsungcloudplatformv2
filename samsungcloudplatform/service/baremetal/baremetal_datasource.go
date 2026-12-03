@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/baremetal"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/baremetal"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -129,6 +129,11 @@ func BaremetalDataSourceSchema() schema.Schema {
 							Description:         "LocalSubnet IP state\n  - example: CREATING",
 							MarkdownDescription: "LocalSubnet IP state\n  - example: CREATING",
 						},
+						"subnet_role_type": schema.StringAttribute{
+							Computed:            true,
+							Description:         "Subnet role type\n  - example: lcsub-v",
+							MarkdownDescription: "Subnet role type\n  - example: lcsub-v",
+						},
 						"vlan_id": schema.StringAttribute{
 							Computed:            true,
 							Description:         "Vlan Id\n  - example: 500",
@@ -162,11 +167,6 @@ func BaremetalDataSourceSchema() schema.Schema {
 				Description:         "Modified by\n  - example: ef716e80-1fac-4faa-892d-0132fc7f5583",
 				MarkdownDescription: "Modified by\n  - example: ef716e80-1fac-4faa-892d-0132fc7f5583",
 			},
-			"network_id": schema.StringAttribute{
-				Computed:            true,
-				Description:         "Subnet ID\n  - example: ab313c43291e4b678f4bacffe10768ae",
-				MarkdownDescription: "Subnet ID\n  - example: ab313c43291e4b678f4bacffe10768ae",
-			},
 			"os_type": schema.StringAttribute{
 				Computed:            true,
 				Description:         "OS type\n  - example: WINDOWS",
@@ -177,78 +177,10 @@ func BaremetalDataSourceSchema() schema.Schema {
 				Description:         "placement group name\n  - example: pg-group",
 				MarkdownDescription: "placement group name\n  - example: pg-group",
 			},
-			"policy_ip": schema.StringAttribute{
-				Computed:            true,
-				Description:         "Policy IP\n  - example: 192.168.0.1",
-				MarkdownDescription: "Policy IP\n  - example: 192.168.0.1",
-			},
-			"private_nat_info": schema.SingleNestedAttribute{
-				Attributes: map[string]schema.Attribute{
-					"nat_id": schema.StringAttribute{
-						Computed:            true,
-						Description:         "NAT ID\n  - example: cadcc59a44264eca9674be339cf3e857\n",
-						MarkdownDescription: "NAT ID\n  - example: cadcc59a44264eca9674be339cf3e857\n",
-					},
-					"nat_ip": schema.StringAttribute{
-						Computed:            true,
-						Description:         "NAT IP\n  - example: 192.170.2.10\n",
-						MarkdownDescription: "NAT IP\n  - example: 192.170.2.10\n",
-					},
-					"nat_ip_id": schema.StringAttribute{
-						Computed:            true,
-						Description:         "NAT IP ID\n  - example: 20c507a036c447cdb3b19468d8ea62ac\n",
-						MarkdownDescription: "NAT IP ID\n  - example: 20c507a036c447cdb3b19468d8ea62ac\n",
-					},
-					"state": schema.StringAttribute{
-						Computed:            true,
-						Description:         "Static NAT state\n  - example: ACTIVE\n",
-						MarkdownDescription: "Static NAT state\n  - example: ACTIVE\n",
-					},
-					"static_nat_id": schema.StringAttribute{
-						Computed:            true,
-						Description:         "NAT ID\n  - example: 997e99959c7b415b84bbd250c9fe716c\n",
-						MarkdownDescription: "NAT ID\n  - example: 997e99959c7b415b84bbd250c9fe716c\n",
-					},
-				},
-				Description: "Private Nat Info\n" +
-					"  - example: {nat_id: 'YOUR RESOURCE'S NAT_ID', nat_ip: '192.170.2.10', nat_ip_id: 'YOUR RESOURCE'S NAT_IP_ID', state:'ACTIVE', static_nat_id: 'YOUR RESOURCE'S STATIC_NAT_ID'}",
-				MarkdownDescription: "Private Nat Info\n" +
-					"  - example: {nat_id: 'YOUR RESOURCE'S NAT_ID', nat_ip: '192.170.2.10', nat_ip_id: 'YOUR RESOURCE'S NAT_IP_ID', state:'ACTIVE', static_nat_id: 'YOUR RESOURCE'S STATIC_NAT_ID}",
-				Computed: true,
-			},
 			"product_type_id": schema.StringAttribute{
 				Computed:            true,
 				Description:         "Bare Metal Server scale ID\n  - example: PRODUCT-0iT9dNiLr4lVoYmjlY2Vgg",
 				MarkdownDescription: "Bare Metal Server scale ID\n  - example: PRODUCT-0iT9dNiLr4lVoYmjlY2Vgg",
-			},
-			"public_nat_info": schema.SingleNestedAttribute{
-				Attributes: map[string]schema.Attribute{
-					"nat_ip": schema.StringAttribute{
-						Computed:            true,
-						Description:         "NAT IP\n  - example: 192.170.2.10\n",
-						MarkdownDescription: "NAT IP\n  - example: 192.170.2.10\n",
-					},
-					"nat_ip_id": schema.StringAttribute{
-						Computed:            true,
-						Description:         "NAT IP ID\n  - example: 20c507a036c447cdb3b19468d8ea62ac\n",
-						MarkdownDescription: "NAT IP ID\n  - example: 20c507a036c447cdb3b19468d8ea62ac\n",
-					},
-					"state": schema.StringAttribute{
-						Computed:            true,
-						Description:         "Static NAT state\n  - example: ACTIVE\n",
-						MarkdownDescription: "Static NAT state\n  - example: ACTIVE\n",
-					},
-					"static_nat_id": schema.StringAttribute{
-						Computed:            true,
-						Description:         "NAT ID\n  - example: 997e99959c7b415b84bbd250c9fe716c\n",
-						MarkdownDescription: "NAT ID\n  - example: 997e99959c7b415b84bbd250c9fe716c\n",
-					},
-				},
-				Description: "Public Nat Info\n" +
-					"  - example: {nat_ip: '192.170.2.10', nat_ip_id: 'YOUR RESOURCE'S NAT_IP_ID', state: 'ACTIVE', static_nat_id:'YOUR RESOURCE'S STATIC_NAT_ID'}",
-				MarkdownDescription: "Public Nat Info\n" +
-					"  - example: {nat_ip: '192.170.2.10', nat_ip_id: 'YOUR RESOURCE'S NAT_IP_ID', state: 'ACTIVE', static_nat_id:'YOUR RESOURCE'S STATIC_NAT_ID'}",
-				Computed: true,
 			},
 			"region_id": schema.StringAttribute{
 				Computed:            true,
@@ -265,6 +197,11 @@ func BaremetalDataSourceSchema() schema.Schema {
 				Description:         "Bare Metal Server name\n  - example: bmserver-001",
 				MarkdownDescription: "Bare Metal Server name\n  - example: bmserver-001",
 			},
+			"server_role": schema.StringAttribute{
+				Computed:            true,
+				Description:         "Server role\n  - example: bm_standard",
+				MarkdownDescription: "Server role\n  - example: bm_standard",
+			},
 			"server_type": schema.StringAttribute{
 				Computed:            true,
 				Description:         "Bare Metal Server scale type\n  - example: s1v8m32_metal",
@@ -274,6 +211,93 @@ func BaremetalDataSourceSchema() schema.Schema {
 				Computed:            true,
 				Description:         "Bare Metal Server state\n  - example: RUNNING",
 				MarkdownDescription: "Bare Metal Server state\n  - example: RUNNING",
+			},
+			"subnet_info": schema.ListNestedAttribute{
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"ip_address": schema.StringAttribute{
+							Computed:            true,
+							Description:         "Subnet IP\n  - example: 192.168.0.1",
+							MarkdownDescription: "Subnet IP\n  - example: 192.168.0.1",
+						},
+						"private_nat_info": schema.SingleNestedAttribute{
+							Attributes: map[string]schema.Attribute{
+								"nat_id": schema.StringAttribute{
+									Computed:            true,
+									Description:         "NAT ID\n  - example: cadcc59a44264eca9674be339cf3e857\n",
+									MarkdownDescription: "NAT ID\n  - example: cadcc59a44264eca9674be339cf3e857\n",
+								},
+								"nat_ip": schema.StringAttribute{
+									Computed:            true,
+									Description:         "NAT IP\n  - example: 192.170.2.10\n",
+									MarkdownDescription: "NAT IP\n  - example: 192.170.2.10\n",
+								},
+								"nat_ip_id": schema.StringAttribute{
+									Computed:            true,
+									Description:         "NAT IP ID\n  - example: 20c507a036c447cdb3b19468d8ea62ac\n",
+									MarkdownDescription: "NAT IP ID\n  - example: 20c507a036c447cdb3b19468d8ea62ac\n",
+								},
+								"state": schema.StringAttribute{
+									Computed:            true,
+									Description:         "Static NAT state\n  - example: ACTIVE\n",
+									MarkdownDescription: "Static NAT state\n  - example: ACTIVE\n",
+								},
+								"static_nat_id": schema.StringAttribute{
+									Computed:            true,
+									Description:         "NAT ID\n  - example: 997e99959c7b415b84bbd250c9fe716c\n",
+									MarkdownDescription: "NAT ID\n  - example: 997e99959c7b415b84bbd250c9fe716c\n",
+								},
+							},
+							Description: "Private Nat Info\n" +
+								"  - example: {nat_id: 'YOUR RESOURCE'S NAT_ID', nat_ip: '192.170.2.10', nat_ip_id: 'YOUR RESOURCE'S NAT_IP_ID', state:'ACTIVE', static_nat_id: 'YOUR RESOURCE'S STATIC_NAT_ID'}",
+							MarkdownDescription: "Private Nat Info\n" +
+								"  - example: {nat_id: 'YOUR RESOURCE'S NAT_ID', nat_ip: '192.170.2.10', nat_ip_id: 'YOUR RESOURCE'S NAT_IP_ID', state:'ACTIVE', static_nat_id: 'YOUR RESOURCE'S STATIC_NAT_ID}",
+							Computed: true,
+						},
+						"public_nat_info": schema.SingleNestedAttribute{
+							Attributes: map[string]schema.Attribute{
+								"nat_ip": schema.StringAttribute{
+									Computed:            true,
+									Description:         "NAT IP\n  - example: 192.170.2.10\n",
+									MarkdownDescription: "NAT IP\n  - example: 192.170.2.10\n",
+								},
+								"nat_ip_id": schema.StringAttribute{
+									Computed:            true,
+									Description:         "NAT IP ID\n  - example: 20c507a036c447cdb3b19468d8ea62ac\n",
+									MarkdownDescription: "NAT IP ID\n  - example: 20c507a036c447cdb3b19468d8ea62ac\n",
+								},
+								"state": schema.StringAttribute{
+									Computed:            true,
+									Description:         "Static NAT state\n  - example: ACTIVE\n",
+									MarkdownDescription: "Static NAT state\n  - example: ACTIVE\n",
+								},
+								"static_nat_id": schema.StringAttribute{
+									Computed:            true,
+									Description:         "NAT ID\n  - example: 997e99959c7b415b84bbd250c9fe716c\n",
+									MarkdownDescription: "NAT ID\n  - example: 997e99959c7b415b84bbd250c9fe716c\n",
+								},
+							},
+							Description: "Public Nat Info\n" +
+								"  - example: {nat_ip: '192.170.2.10', nat_ip_id: 'YOUR RESOURCE'S NAT_IP_ID', state: 'ACTIVE', static_nat_id:'YOUR RESOURCE'S STATIC_NAT_ID'}",
+							MarkdownDescription: "Public Nat Info\n" +
+								"  - example: {nat_ip: '192.170.2.10', nat_ip_id: 'YOUR RESOURCE'S NAT_IP_ID', state: 'ACTIVE', static_nat_id:'YOUR RESOURCE'S STATIC_NAT_ID'}",
+							Computed: true,
+						},
+						"subnet_id": schema.StringAttribute{
+							Computed:            true,
+							Description:         "Subnet ID\n  - example: ab313c43291e4b678f4bacffe10768ae",
+							MarkdownDescription: "Subnet ID\n  - example: ab313c43291e4b678f4bacffe10768ae",
+						},
+						"subnet_role_type": schema.StringAttribute{
+							Computed:            true,
+							Description:         "Subnet role type\n  - example: srv-v",
+							MarkdownDescription: "Subnet role type\n  - example: srv-v",
+						},
+					},
+				},
+				Computed:            true,
+				Description:         "L3 subnet info per subnet role connected to the server",
+				MarkdownDescription: "L3 subnet info per subnet role connected to the server",
 			},
 			"time_zone": schema.StringAttribute{
 				Computed:            true,
@@ -326,39 +350,55 @@ func (d *baremetalBaremetalDataSource) Read(ctx context.Context, req datasource.
 	state.RegionId = types.StringValue(data.RegionId)
 	state.RootAccount = types.StringValue(data.RootAccount)
 	state.ServerName = types.StringValue(data.ServerName)
+	state.ServerRole = types.StringPointerValue(data.ServerRole.Get())
 	state.ServerType = types.StringValue(data.ServerType)
 	state.State = types.StringValue(data.State)
 	state.TimeZone = types.StringValue(data.TimeZone)
 	state.Zone = types.StringPointerValue(data.Zone.Get())
 
 	// network info
-	state.NetworkId = types.StringValue(data.NetworkId)
 	state.VpcId = types.StringValue(data.VpcId)
-	state.PolicyIp = types.StringValue(data.PolicyIp)
 	state.UseLocalSubnet = types.BoolPointerValue(data.UseLocalSubnet)
 
-	if data.PublicNatInfo.Get() != nil {
-		publicNatInfo := baremetal.PublicNatInfoValue{
-			NatIp:       types.StringValue(data.PublicNatInfo.Get().NatIp),
-			NatIpId:     types.StringValue(data.PublicNatInfo.Get().NatIpId),
-			State:       types.StringValue(data.PublicNatInfo.Get().State),
-			StaticNatId: types.StringPointerValue(data.PublicNatInfo.Get().StaticNatId.Get()),
+	var subnetInfo baremetal.SubnetInfo
+	subnetInfoList := make([]baremetal.SubnetInfo, 0)
+	for _, subnetInfoResponse := range data.SubnetInfo {
+		subnetInfo = baremetal.SubnetInfo{
+			IpAddress:      types.StringValue(subnetInfoResponse.IpAddress),
+			PrivateNatInfo: types.ObjectNull(baremetal.PrivateNatInfoValue{}.AttributeTypes()),
+			PublicNatInfo:  types.ObjectNull(baremetal.PublicNatInfoValue{}.AttributeTypes()),
+			SubnetId:       types.StringValue(subnetInfoResponse.SubnetId),
+			SubnetRoleType: types.StringPointerValue(subnetInfoResponse.SubnetRoleType.Get()),
 		}
-		publicNatInfoObject, _ := types.ObjectValueFrom(ctx, publicNatInfo.AttributeTypes(), publicNatInfo)
-		state.PublicNatInfo = publicNatInfoObject
+
+		if subnetInfoResponse.PublicNatInfo.Get() != nil {
+			publicNatInfo := baremetal.PublicNatInfoValue{
+				NatIp:       types.StringValue(subnetInfoResponse.PublicNatInfo.Get().NatIp),
+				NatIpId:     types.StringValue(subnetInfoResponse.PublicNatInfo.Get().NatIpId),
+				State:       types.StringValue(subnetInfoResponse.PublicNatInfo.Get().State),
+				StaticNatId: types.StringPointerValue(subnetInfoResponse.PublicNatInfo.Get().StaticNatId.Get()),
+			}
+			subnetInfo.PublicNatInfo, _ = types.ObjectValueFrom(ctx, publicNatInfo.AttributeTypes(), publicNatInfo)
+		}
+
+		if subnetInfoResponse.PrivateNatInfo.Get() != nil {
+			privateNatInfo := baremetal.PrivateNatInfoValue{
+				NatId:       types.StringPointerValue(subnetInfoResponse.PrivateNatInfo.Get().NatId.Get()),
+				NatIp:       types.StringValue(subnetInfoResponse.PrivateNatInfo.Get().NatIp),
+				NatIpId:     types.StringValue(subnetInfoResponse.PrivateNatInfo.Get().NatIpId),
+				State:       types.StringValue(subnetInfoResponse.PrivateNatInfo.Get().State),
+				StaticNatId: types.StringPointerValue(subnetInfoResponse.PrivateNatInfo.Get().StaticNatId.Get()),
+			}
+			subnetInfo.PrivateNatInfo, _ = types.ObjectValueFrom(ctx, privateNatInfo.AttributeTypes(), privateNatInfo)
+		}
+		subnetInfoList = append(subnetInfoList, subnetInfo)
 	}
 
-	if data.PrivateNatInfo.Get() != nil {
-		privateNatInfo := baremetal.PrivateNatInfoValue{
-			NatId:       types.StringPointerValue(data.PrivateNatInfo.Get().NatId.Get()),
-			NatIp:       types.StringValue(data.PrivateNatInfo.Get().NatIp),
-			NatIpId:     types.StringValue(data.PrivateNatInfo.Get().NatIpId),
-			State:       types.StringValue(data.PrivateNatInfo.Get().State),
-			StaticNatId: types.StringPointerValue(data.PrivateNatInfo.Get().StaticNatId.Get()),
-		}
-		privateNatInfoObject, _ := types.ObjectValueFrom(ctx, privateNatInfo.AttributeTypes(), privateNatInfo)
-		state.PrivateNatInfo = privateNatInfoObject
-	}
+	subnetInfoListType, _ := types.ListValueFrom(ctx, types.ObjectType{
+		AttrTypes: subnetInfo.AttributeTypes(),
+	}, subnetInfoList)
+
+	state.SubnetInfo = subnetInfoListType
 
 	var localSubnetInfo baremetal.LocalSubnetInfo
 	var localSubnetInfoList []baremetal.LocalSubnetInfo
@@ -368,6 +408,7 @@ func (d *baremetalBaremetalDataSource) Read(ctx context.Context, req datasource.
 			LocalSubnetId:       types.StringValue(localSubnetInfoResponse.LocalSubnetId),
 			PolicyLocalSubnetIp: types.StringValue(localSubnetInfoResponse.PolicyLocalSubnetIp),
 			State:               types.StringValue(localSubnetInfoResponse.State),
+			SubnetRoleType:      types.StringPointerValue(localSubnetInfoResponse.SubnetRoleType.Get()),
 			VlanId:              types.StringValue(localSubnetInfoResponse.VlanId),
 			VniRoleName:         types.StringValue(localSubnetInfoResponse.VniRoleName),
 		}

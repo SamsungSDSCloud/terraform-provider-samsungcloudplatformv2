@@ -2,6 +2,9 @@ package database
 
 import (
 	"context"
+	"fmt"
+	"sort"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -39,6 +42,13 @@ func (m instanceGroupsPlanModifier) PlanModifyList(ctx context.Context, req plan
 	var stateGroups []InstanceGroup
 	if diags := req.StateValue.ElementsAs(ctx, &stateGroups, false); diags.HasError() {
 		resp.Diagnostics.Append(diags...)
+		return
+	}
+
+	// There is no API to add or remove an instance group, so a changed set of
+	// groups would be skipped by Update and left in state as if it existed.
+	if msg := instanceGroupMembershipChange(planGroups, stateGroups); msg != "" {
+		resp.Diagnostics.AddAttributeError(req.Path, "Instance groups cannot be added or removed", msg)
 		return
 	}
 
@@ -185,6 +195,12 @@ func restoreInstance(dst *Instance, src Instance) {
 	if dst.PublicIpId.IsUnknown() {
 		dst.PublicIpId = src.PublicIpId
 	}
+	if dst.ZoneName.IsUnknown() {
+		dst.ZoneName = src.ZoneName
+	}
+	if dst.LocalIpAddress.IsUnknown() {
+		dst.LocalIpAddress = src.LocalIpAddress
+	}
 }
 
 func reconcileInstanceMatches(planIt, stateIt []Instance) []bool {
@@ -211,7 +227,10 @@ func reconcileInstanceMatches(planIt, stateIt []Instance) []bool {
 	}
 
 	for i := range planIt {
-		if matched[i] {
+		// An instance with a known service IP that matched nothing above is a
+		// new instance (or a changed IP); giving it an existing instance's
+		// identity by role would make an add look like a modification.
+		if matched[i] || (!planIt[i].ServiceIpAddress.IsNull() && !planIt[i].ServiceIpAddress.IsUnknown()) {
 			continue
 		}
 		j := firstUnused(used, len(stateIt), func(j int) bool {
@@ -239,5 +258,41 @@ func fillUnmatchedInstances(planIt []Instance, matched []bool) {
 		if planIt[i].PublicIpId.IsNull() {
 			planIt[i].PublicIpId = types.StringUnknown()
 		}
+		if planIt[i].ZoneName.IsNull() {
+			planIt[i].ZoneName = types.StringUnknown()
+		}
+		if planIt[i].LocalIpAddress.IsNull() {
+			planIt[i].LocalIpAddress = types.StringUnknown()
+		}
 	}
+}
+
+// instanceGroupMembershipChange describes how the role_type counts of the
+// planned groups differ from the existing ones, or returns "" when they match.
+// Groups with an unknown role_type are not compared.
+func instanceGroupMembershipChange(planGroups, stateGroups []InstanceGroup) string {
+	count := make(map[string]int)
+	for _, sg := range stateGroups {
+		count[sg.RoleType.ValueString()]++
+	}
+	for _, pg := range planGroups {
+		if pg.RoleType.IsUnknown() {
+			return ""
+		}
+		count[pg.RoleType.ValueString()]--
+	}
+	var changes []string
+	for role, n := range count {
+		switch {
+		case n > 0:
+			changes = append(changes, fmt.Sprintf("%d %s group(s) removed", n, role))
+		case n < 0:
+			changes = append(changes, fmt.Sprintf("%d %s group(s) added", -n, role))
+		}
+	}
+	if len(changes) == 0 {
+		return ""
+	}
+	sort.Strings(changes)
+	return "instance_groups must keep the existing groups (role_type " + strings.Join(changes, ", ") + "). Changing the group layout requires recreating the cluster."
 }

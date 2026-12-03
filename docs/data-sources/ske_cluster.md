@@ -60,6 +60,8 @@ Read-Only:
   - example: 2024-05-17T00:23:17Z
 - `created_by` (String) Created By
   - example: YOUR RESOURCE'S CREATED_BY
+- `deletion_protected_nodepools` (Attributes List) List of nodepools with deletion protection enabled in the cluster
+  - example: {id='8d7a4835-1aea-4291-9c61-1a865736b392', name='my-protected-nodepool'} (see [below for nested schema](#nestedatt--cluster--deletion_protected_nodepools))
 - `id` (String) ID
   - example: YOUR RESOURCE'S ID
 - `kubernetes_version` (String) Cluster Version
@@ -108,6 +110,17 @@ Read-Only:
   - example: {id='2a9be312-5d4b-4bc8-b2ae-35100fa9241f'} (see [below for nested schema](#nestedatt--cluster--volume))
 - `vpc` (Attributes) VPC of Cluster
   - example: {id='2a9be312-5d4b-4bc8-b2ae-35100fa9241f'} (see [below for nested schema](#nestedatt--cluster--vpc))
+
+<a id="nestedatt--cluster--deletion_protected_nodepools"></a>
+### Nested Schema for `cluster.deletion_protected_nodepools`
+
+Read-Only:
+
+- `id` (String) Nodepool ID with deletion protection enabled
+  - example: YOUR RESOURCE'S ID
+- `name` (String) Nodepool Name with deletion protection enabled
+  - example: my-protected-nodepool
+
 
 <a id="nestedatt--cluster--linked_resources"></a>
 ### Nested Schema for `cluster.linked_resources`

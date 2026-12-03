@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/client/vpn"
-	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v6/samsungcloudplatform/common"
-	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v6/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/client/vpn"
+	"github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7/samsungcloudplatform/common"
+	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -241,7 +241,7 @@ func (d *vpnVpnTunnelDataSource) Read(ctx context.Context, req datasource.ReadRe
 	var defaultVpnGatewayId types.String
 	var defaultVpnGatewayName types.String
 
-	ids, err := getVpnTunnelList(d.clients, defaultPage, defaultSize, defaultSort, defaultName, defaultVpnGatewayId, defaultVpnGatewayName)
+	_, ids, err := getVpnTunnelList(d.clients, defaultPage, defaultSize, defaultSort, defaultName, defaultVpnGatewayId, defaultVpnGatewayName)
 	if err != nil {
 		errorMessage := fmt.Sprintf("Unable to Read Vpn Tunnels. Error: %s, Config: %+v", err.Error(), state)
 		resp.Diagnostics.AddError(
@@ -258,9 +258,6 @@ func (d *vpnVpnTunnelDataSource) Read(ctx context.Context, req datasource.ReadRe
 				break
 			}
 		}
-
-		fmt.Println("get state", state)
-		fmt.Println("GetVpnTunnel.getList", ids)
 
 		if exist {
 			data, err := d.client.GetVpnTunnel(ctx, state.Id.ValueString()) // client 를 호출한다.
@@ -297,7 +294,6 @@ func (d *vpnVpnTunnelDataSource) Read(ctx context.Context, req datasource.ReadRe
 			vpnTunnelObjectValue, _ := types.ObjectValueFrom(ctx, vpnTunnelModel.AttributeTypes(), vpnTunnelModel)
 
 			state.VpnTunnel = vpnTunnelObjectValue
-			diags = resp.State.Set(ctx, &state)
 
 		}
 	}

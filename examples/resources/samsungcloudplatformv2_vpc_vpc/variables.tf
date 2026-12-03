@@ -13,5 +13,15 @@ variable "vpc_name" {
   default = "testvp"
 }
 
+variable "zone_type" {
+  type    = string
+  default = "PUBLIC"
+}
+
+variable "zones" {
+  type    = list(string)
+  default = null
+}
+
 
 
