@@ -2,20 +2,15 @@ package budget
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"io"
 	"math"
-	"strconv"
 
 	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
 	budget "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/budget/1.1"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
-
-func convertToBudgetAmount(value float64) budget.Amount {
-	str := strconv.FormatFloat(value, 'f', -1, 64)
-	return budget.Amount{
-		String: &str,
-	}
-}
 
 func convertAmountToFloat64(amount types.Number) float64 {
 	if amount.IsNull() || amount.IsUnknown() {
@@ -27,6 +22,11 @@ func convertAmountToFloat64(amount types.Number) float64 {
 	}
 	f, _ := bigFloat.Float64()
 	return f
+}
+func convertToBudgetAmount(value float64) budget.Amount {
+	return budget.Amount{
+		Float64: &value,
+	}
 }
 
 type Client struct {
@@ -93,23 +93,35 @@ func (client *Client) CreateAccountBudget(ctx context.Context, request BudgetRes
 		Threshold:       *budget.NewNullableInt32(prevention.Threshold.ValueInt32Pointer()),
 	}
 
-	req = req.BudgetCreateRequest(budget.BudgetCreateRequest{
+	createRequest := budget.BudgetCreateRequest{
 		Amount:        convertToBudgetAmount(convertAmountToFloat64(request.Amount)),
 		Name:          request.Name.ValueString(),
 		Notifications: *budget.NewNullableNotificationSettingNew(convertNotifications),
 		Prevention:    *budget.NewNullablePreventionSettingNew(convertPrevention),
 		StartMonth:    request.StartMonth.ValueString(),
 		Unit:          request.Unit.ValueString(),
-	})
+	}
 
+	body, _ := json.Marshal(createRequest)
+	fmt.Printf("DEBUG REQUEST: %s\n", body)
+
+	req = req.BudgetCreateRequest(createRequest)
 	resp, _, err := req.Execute()
 	return resp, err
 }
 
 func (client *Client) DeleteAccountBudget(ctx context.Context, budgetId string) error {
 	req := client.sdkClient.BudgetV1AccountBudgetsAPIsAPI.DeleteAccountBudget(ctx, budgetId)
-	_, err := req.Execute()
-	return err
+	httpResp, err := req.Execute()
+	if err != nil {
+		if httpResp != nil {
+			bodyBytes, _ := io.ReadAll(httpResp.Body)
+			fmt.Printf("DEBUG DELETE BUDGET FAILED: status=%d body=%s\n", httpResp.StatusCode, string(bodyBytes))
+		}
+		return err
+	}
+
+	return nil
 }
 
 func (client *Client) GetAccountBudgetList(ctx context.Context) (*budget.BudgetAccountPageResponseV1dot1, error) {
@@ -186,6 +198,14 @@ func (client *Client) SetAccountBudget(ctx context.Context, budgetId string, req
 
 func (client *Client) GetAccountBudget(ctx context.Context, budgetId string) (*budget.BudgetAccountShowResponseV1dot1, error) {
 	req := client.sdkClient.BudgetV1AccountBudgetsAPIsAPI.ShowAccountBudget(ctx, budgetId)
-	resp, _, err := req.Execute()
-	return resp, err
+	resp, httpResp, err := req.Execute()
+	if err != nil {
+		if httpResp != nil {
+			bodyBytes, _ := io.ReadAll(httpResp.Body)
+			fmt.Printf("DEBUG GET BUDGET FAILED: status=%d body=%s\n", httpResp.StatusCode, string(bodyBytes))
+		}
+		return nil, err
+	}
+
+	return resp, nil
 }

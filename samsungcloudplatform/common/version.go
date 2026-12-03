@@ -4,7 +4,7 @@ import "strings"
 
 // providerVersion stores the provider version injected at build time.
 // The default is "dev" and it is used to compose the User-Agent header.
-var providerVersion = "7.0.0"
+var providerVersion = "7.0.1"
 
 // SetProviderVersion stores the provider version passed from the main package,
 // which is injected at build time via ldflags (e.g. -X main.version=v6.1.2).
