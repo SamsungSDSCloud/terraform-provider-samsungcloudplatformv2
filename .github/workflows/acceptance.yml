@@ -53,7 +53,6 @@ jobs:
       SCP_TF_DEFAULT_REGION: ${{ matrix.region }}
       SCP_TF_AUTH_URL: https://iam.e.samsungsdscloud.com/v1
       GOPRIVATE: github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2
-      GH_ACCESS_TOKEN: ${{ secrets.GH_ACCESS_TOKEN }}
       GOFLAGS: -mod=mod
       # profile 에 적힌 시크릿 이름으로 동적 조회한다.
       # job 이 profile 당 하나씩이므로 job 전체에서 계정이 단 하나로 고정된다.
@@ -78,9 +77,6 @@ jobs:
         with:
           go-version-file: 'go.mod'
 
-      - name: Config Access Token
-        run: git config --global url.https://$GH_ACCESS_TOKEN@github.com/.insteadOf https://github.com/
-
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: '1.11.*'
@@ -104,8 +100,17 @@ jobs:
       #  - sweep 대상은 resource.TestMain 이 있는 패키지만 (없으면 -sweep 시 수용테스트가 그대로 돈다)
       #  - servicewatch 는 테스트에서만 제외하고 sweep 에는 남긴다 (dashboard/log_group sweeper 가 등록돼 있음)
       #  - '|| true' 는 grep 에만 걸어서 go list 실패가 묻히지 않게 한다
+      # ── 비공개 SDK 모듈 인증 ──
+      # 토큰을 job env 에 두면 모든 스텝과 서드파티 액션이 읽을 수 있으므로,
+      # go 를 실행하는 스텝에만 주입한다. git 설정도 러너의 ~/.gitconfig 에 남기지 않고
+      # GIT_CONFIG_* 환경변수로만 전달한다.
       - name: Resolve packages
         id: pkgs
+        env:
+          GH_ACCESS_TOKEN: ${{ secrets.GH_ACCESS_TOKEN }}
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: url.https://x-access-token:${{ secrets.GH_ACCESS_TOKEN }}@github.com/.insteadOf
+          GIT_CONFIG_VALUE_0: https://github.com/
         run: |
           set -euo pipefail
 
@@ -145,14 +150,29 @@ jobs:
 
       - name: Sweep before tests
         if: steps.pkgs.outputs.sweep != ''
+        env:
+          GH_ACCESS_TOKEN: ${{ secrets.GH_ACCESS_TOKEN }}
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: url.https://x-access-token:${{ secrets.GH_ACCESS_TOKEN }}@github.com/.insteadOf
+          GIT_CONFIG_VALUE_0: https://github.com/
         run: go test ${{ steps.pkgs.outputs.sweep }} -v -sweep=${{ matrix.region }} -timeout ${{ env.GO_TIMEOUT }}
         continue-on-error: true
 
       - name: Run acceptance tests
         if: steps.pkgs.outputs.test != ''
+        env:
+          GH_ACCESS_TOKEN: ${{ secrets.GH_ACCESS_TOKEN }}
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: url.https://x-access-token:${{ secrets.GH_ACCESS_TOKEN }}@github.com/.insteadOf
+          GIT_CONFIG_VALUE_0: https://github.com/
         run: go test ${{ steps.pkgs.outputs.test }} -v -cover -timeout ${{ env.GO_TIMEOUT }}
 
       - name: Sweep after tests
         if: always() && steps.pkgs.outputs.sweep != ''
+        env:
+          GH_ACCESS_TOKEN: ${{ secrets.GH_ACCESS_TOKEN }}
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: url.https://x-access-token:${{ secrets.GH_ACCESS_TOKEN }}@github.com/.insteadOf
+          GIT_CONFIG_VALUE_0: https://github.com/
         run: go test ${{ steps.pkgs.outputs.sweep }} -v -sweep=${{ matrix.region }} -timeout ${{ env.GO_TIMEOUT }}
         continue-on-error: true
