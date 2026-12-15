@@ -51,6 +51,13 @@ func getDelegationAccountBaseConfig() string {
 			name       = "temp-org"
 			use_scp_yn = true
 		}
+
+		resource "samsungcloudplatformv2_organization_account" "delegation_test_account" {
+			login_id        = "test-acc-delegation-account@samsung.com"
+			name            = "test-acc-delegation-account"
+			organization_id = samsungcloudplatformv2_organization.org.id
+			role_name       = "OrganizationAccountAccessRole"
+		}
 	`
 }
 
@@ -58,7 +65,7 @@ func testAccDelegationAccountCreate() string {
 	return fmt.Sprintf(`
 		%s
 		resource "samsungcloudplatformv2_organization_delegation_account" "delegation_account" {
-			account_id      = samsungcloudplatformv2_organization.org.master_account_id
+			account_id      = samsungcloudplatformv2_organization_account.delegation_test_account.account_id
 			organization_id = samsungcloudplatformv2_organization.org.id
 			service_type    = "identity-center"
 		}`, getDelegationAccountBaseConfig())

@@ -251,7 +251,7 @@ var AllowSDKDefaultVersion = map[string][]string{
 	configinspection.ServiceType: {"v1.1"},
 
 	// Multi-node GPU Cluster
-	multinodegpucluster.ServiceType: {"v1.3"},
+	multinodegpucluster.ServiceType: {"v1.4"},
 	// ServiceWatch
 	servicewatch.ServiceType: {"v1.6"},
 	// SMP

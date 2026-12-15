@@ -7,7 +7,7 @@ import (
 	"net/http"
 
 	scpsdk "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/client"
-	multinodegpuclustersdk1d3 "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/multinodegpucluster/1.3"
+	multinodegpuclustersdk1d3 "github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7/library/multinodegpucluster/1.4"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -23,7 +23,7 @@ func NewClient(config *scpsdk.Configuration) *Client {
 	}
 }
 
-func (client *Client) GetGpuNodeList(ctx context.Context, state GpuNodeList) (*multinodegpuclustersdk1d3.GpuNodeListResponseV1Dot3, error) {
+func (client *Client) GetGpuNodeList(ctx context.Context, state GpuNodeList) (*multinodegpuclustersdk1d3.GpuNodeListResponseV1Dot4, error) {
 
 	req := client.sdkClient.MultinodegpuclusterV1GpuNodesAPIsAPI.ListGpuNodes(ctx)
 	req = req.Size(math.MaxInt32)
@@ -71,7 +71,7 @@ func (client *Client) GetGpuNode(ctx context.Context, gpunodeId string) (*multin
 func (client *Client) StopGpuNodes(ctx context.Context, ids []string) error {
 	req := client.sdkClient.MultinodegpuclusterV1GpuNodesAPIsAPI.StopGpuNodes(ctx)
 
-	nodesIds := make([]interface{}, 0)
+	nodesIds := make([]string, 0)
 	for _, id := range ids {
 		nodesIds = append(nodesIds, id)
 	}
@@ -85,7 +85,7 @@ func (client *Client) StopGpuNodes(ctx context.Context, ids []string) error {
 func (client *Client) StartGpuNodes(ctx context.Context, ids []string) error {
 	req := client.sdkClient.MultinodegpuclusterV1GpuNodesAPIsAPI.StartGpuNodes(ctx)
 
-	nodesIds := make([]interface{}, 0)
+	nodesIds := make([]string, 0)
 	for _, id := range ids {
 		nodesIds = append(nodesIds, id)
 	}
@@ -99,7 +99,7 @@ func (client *Client) StartGpuNodes(ctx context.Context, ids []string) error {
 func (client *Client) DeleteGpuNodes(ctx context.Context, ids []string) error {
 	req := client.sdkClient.MultinodegpuclusterV1GpuNodesAPIsAPI.DeleteGpuNodes(ctx)
 
-	nodesIds := make([]interface{}, 0)
+	nodesIds := make([]string, 0)
 	for _, id := range ids {
 		nodesIds = append(nodesIds, id)
 	}

@@ -132,6 +132,7 @@ func (multinodegpuclusterDS *GpunodeDataSources) Read(ctx context.Context, req d
 			"Unable to Read Resource Group",
 			err.Error(),
 		)
+		return
 	}
 
 	var ids []types.String

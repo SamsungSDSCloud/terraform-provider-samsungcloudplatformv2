@@ -2,8 +2,7 @@ module github.com/SamsungSDSCloud/terraform-provider-samsungcloudplatformv2/v7
 
 go 1.26.0
 
-require github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7 v7.0.1
-
+require github.com/SamsungSDSCloud/terraform-sdk-samsungcloudplatformv2/v7 v7.1.0
 
 require (
 	github.com/hashicorp/terraform-plugin-framework v1.17.0
