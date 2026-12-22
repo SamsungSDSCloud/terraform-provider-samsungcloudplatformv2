@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"runtime"
 	"runtime/debug"
+	"sort"
 	"strings"
 	"time"
 
@@ -160,7 +161,7 @@ func (r *kmsKey) Schema(ctx context.Context, _ resource.SchemaRequest, resp *res
 				},
 			},
 			common.ToSnakeCase("privateAclResourceIds"): schema.SetAttribute{
-				Description: "Resource IDs allowed by the private ACL, Virtual Servers of the account. At least one is required when private_acl_enabled is true. KMS stores the server name and NAT IP when the ACL is set and does not follow later changes; after a server is deleted or gets a new NAT IP, change this list to set the ACL again. A deleted server left in the list makes the next private ACL change fail. \n",
+				Description: "Resource IDs allowed by the private ACL, Virtual Servers of the account. At least one is required when private_acl_enabled is true. KMS stores the server name and NAT IP when the ACL is set and does not follow later changes; after a server is deleted or gets a new NAT IP, change this list to set the ACL again. Servers that no longer exist are left out when the key is read and are removed on the next private ACL change; remove them from this list as well. \n",
 				ElementType: types.StringType,
 				Optional:    true,
 				Computed:    true,
@@ -520,8 +521,9 @@ func (r *kmsKey) Update(ctx context.Context, req resource.UpdateRequest, resp *r
 		}
 	}
 
+	var removedPrivateAclIds []string
 	if !plan.PrivateAclEnabled.Equal(state.PrivateAclEnabled) || !plan.PrivateAclResourceIds.Equal(state.PrivateAclResourceIds) {
-		_, err := r.client.UpdatePrivateAcl(ctx, plan.Id.ValueString(), plan.PrivateAclEnabled.ValueBool(), plan.PrivateAclResourceIds)
+		response, err := r.client.UpdatePrivateAcl(ctx, plan.Id.ValueString(), plan.PrivateAclEnabled.ValueBool(), plan.PrivateAclResourceIds)
 		if err != nil {
 			detail := client.GetDetailFromError(err)
 			resp.Diagnostics.AddError(
@@ -530,6 +532,7 @@ func (r *kmsKey) Update(ctx context.Context, req resource.UpdateRequest, resp *r
 			)
 			return
 		}
+		removedPrivateAclIds = removedPrivateAclResourceIds(ctx, plan.PrivateAclResourceIds, response, &resp.Diagnostics)
 	}
 
 	if !plan.Tags.Equal(state.Tags) {
@@ -562,6 +565,42 @@ func (r *kmsKey) Update(ctx context.Context, req resource.UpdateRequest, resp *r
 	r.Read(ctx, readReq, readResp)
 	resp.Diagnostics.Append(readResp.Diagnostics...)
 	resp.State = readResp.State
+	// The server drops servers that no longer exist from the private ACL. The state now holds the
+	// server result; report it so the configuration does not keep planning the deleted IDs.
+	if len(removedPrivateAclIds) > 0 {
+		resp.Diagnostics.AddAttributeError(path.Root("private_acl_resource_ids"), "Private ACL resources removed",
+			fmt.Sprintf("The private ACL was saved without these servers because they no longer exist: %v. Remove them from private_acl_resource_ids.", removedPrivateAclIds))
+	}
+}
+
+// removedPrivateAclResourceIds returns the planned IDs missing from the private ACL the server saved.
+func removedPrivateAclResourceIds(ctx context.Context, planned types.Set, response *kms1d5.KeyShowResponseV1Dot4, diagnostics *diag.Diagnostics) []string {
+	if response == nil {
+		return nil
+	}
+	saved := map[string]bool{}
+	for _, id := range setStrings(kms.FlattenPrivateAclResourceIds(ctx, response.Key.PrivateAclResources, diagnostics)) {
+		saved[id] = true
+	}
+	var removed []string
+	for _, id := range setStrings(planned) {
+		if !saved[id] {
+			removed = append(removed, id)
+		}
+	}
+	sort.Strings(removed)
+	return removed
+}
+
+// setStrings returns the string values of a set of strings, skipping null, unknown and non-string elements.
+func setStrings(value types.Set) []string {
+	var values []string
+	for _, element := range value.Elements() {
+		if id, ok := element.(types.String); ok && !id.IsNull() && !id.IsUnknown() {
+			values = append(values, id.ValueString())
+		}
+	}
+	return values
 }
 
 func (r *kmsKey) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
